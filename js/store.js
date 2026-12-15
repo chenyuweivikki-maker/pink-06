@@ -1,6 +1,7 @@
-/* 粉领 06 · 本地存储、截图附件与备份 */
+/* 我的老六 · 本地存储、截图附件与备份 */
 
 import {
+  APP_NAME,
   APP_VERSION,
   STORAGE_KEY,
   defaultState,
@@ -239,7 +240,7 @@ export async function backupToBlob(state) {
 }
 
 export function backupFileName() {
-  return `粉领06-备份-${todayYMD()}.json`;
+  return `${APP_NAME}-备份-${todayYMD()}.json`;
 }
 
 export async function parseBackupText(text) {

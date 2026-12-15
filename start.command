@@ -1,5 +1,5 @@
 #!/bin/bash
-# 粉领 06 · 本地双击启动（Mac）
+# 我的老六 · 本地双击启动（Mac）
 set -u
 
 cd "$(dirname "$0")" || exit 1
@@ -12,6 +12,6 @@ if curl -fsS "$URL" >/dev/null 2>&1; then
   exit 0
 fi
 
-nohup python3 server.py --port "$PORT" --no-open >/tmp/pink06-server.log 2>&1 &
+nohup python3 server.py --port "$PORT" --no-open >/tmp/laolao06-server.log 2>&1 &
 sleep 0.8
 open "$URL"

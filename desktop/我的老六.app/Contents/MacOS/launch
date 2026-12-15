@@ -2,7 +2,7 @@
 URL="https://chenyuweivikki-maker.github.io/pink-06/"
 CHROME="/Applications/Google Chrome.app"
 
-# 优先用 Chrome 的 App 模式，打开一个没有地址栏的小窗口；
+# 我的老六：优先用 Chrome 的 App 模式，打开一个没有地址栏的小窗口；
 # 没装 Chrome 就用默认浏览器。
 if [ -d "$CHROME" ]; then
   open -na "$CHROME" --args --app="$URL" --window-size=500,900

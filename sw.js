@@ -1,5 +1,8 @@
-/* 粉领 06 · 离线壳 */
-const CACHE_NAME = 'pink06-shell-v1';
+/* 我的老六 · 离线壳 */
+const CACHE_PREFIX = 'laolao06-shell-';
+const CACHE_NAME = `${CACHE_PREFIX}v2`;
+/* 只清理本应用以前版本的缓存，不碰同一 GitHub Pages 域名下其他 App 的缓存。 */
+const LEGACY_CACHE_PREFIXES = ['pink06-shell-'];
 const SCOPE = self.registration.scope;
 const asset = (path) => new URL(path, SCOPE).href;
 
@@ -11,8 +14,6 @@ const APP_SHELL = [
   'js/store.js',
   'js/app.js',
   'manifest.webmanifest',
-  'assets/car-pink.svg',
-  'assets/car-white.svg',
   'assets/icon.svg',
   'assets/icon-192.png',
   'assets/icon-512.png',
@@ -39,7 +40,8 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)));
+    const ours = (key) => key.startsWith(CACHE_PREFIX) || LEGACY_CACHE_PREFIXES.some((prefix) => key.startsWith(prefix));
+    await Promise.all(keys.filter((key) => key !== CACHE_NAME && ours(key)).map((key) => caches.delete(key)));
     await self.clients.claim();
   })());
 });
@@ -62,19 +64,20 @@ self.addEventListener('fetch', (event) => {
         }
         return fresh;
       } catch (error) {
-        return (await caches.match(asset('index.html'))) || Response.error();
+        const cache = await caches.open(CACHE_NAME);
+        return (await cache.match(asset('index.html'))) || Response.error();
       }
     })());
     return;
   }
 
   event.respondWith((async () => {
-    const cached = await caches.match(request);
+    const cache = await caches.open(CACHE_NAME);
+    const cached = await cache.match(request);
     if (cached) return cached;
     try {
       const fresh = await fetch(request);
       if (fresh.ok) {
-        const cache = await caches.open(CACHE_NAME);
         await cache.put(request, fresh.clone());
       }
       return fresh;

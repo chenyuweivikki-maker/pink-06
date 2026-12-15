@@ -1,8 +1,8 @@
 {
   "id": "https://chenyuweivikki-maker.github.io/pink-06/",
-  "name": "粉领 06 · 领克06 Ultra 用车账本",
-  "short_name": "粉领06",
-  "description": "小粉的专属用车账本：还贷打卡、每一笔开销、里程和总成本都清清楚楚。",
+  "name": "我的老六 · 领克06 Ultra 用车账本",
+  "short_name": "我的老六",
+  "description": "我的老六：小粉的专属用车账本。记下每一笔用车开销，还贷单独在还贷页打卡。",
   "lang": "zh-CN",
   "dir": "ltr",
   "start_url": "./",
@@ -10,8 +10,8 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
-  "background_color": "#FFF4F8",
-  "theme_color": "#FFF4F8",
+  "background_color": "#FAF7F8",
+  "theme_color": "#FAF7F8",
   "categories": ["finance", "lifestyle", "utilities"],
   "icons": [
     {

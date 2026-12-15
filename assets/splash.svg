@@ -1,38 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1290" height="2796" viewBox="0 0 1290 2796">
   <defs>
-    <linearGradient id="bg" x1="0.12" y1="0" x2="0.88" y2="1">
-      <stop offset="0" stop-color="#FFB5CF"/>
-      <stop offset="0.42" stop-color="#F98DB6"/>
-      <stop offset="1" stop-color="#E95A91"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FCF9FA"/>
+      <stop offset="0.48" stop-color="#FAF5F7"/>
+      <stop offset="1" stop-color="#F7ECF1"/>
     </linearGradient>
-    <radialGradient id="glow" cx="0.35" cy="0.3" r="0.72">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.44"/>
-      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="shine" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.3"/>
-      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    <linearGradient id="car" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#B7778C"/>
+      <stop offset="1" stop-color="#8D4A60"/>
     </linearGradient>
-    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="26"/>
-    </filter>
   </defs>
 
   <rect width="1290" height="2796" fill="url(#bg)"/>
-  <rect width="1290" height="2796" fill="url(#glow)"/>
-  <circle cx="1040" cy="330" r="270" fill="url(#shine)"/>
-  <circle cx="170" cy="2280" r="340" fill="url(#shine)"/>
-  <circle cx="1130" cy="1830" r="170" fill="#FFFFFF" opacity="0.1"/>
-  <circle cx="150" cy="500" r="72" fill="none" stroke="#FFFFFF" stroke-width="10" opacity="0.3"/>
-  <circle cx="1010" cy="2190" r="28" fill="#FFFFFF" opacity="0.28"/>
-  <circle cx="250" cy="940" r="20" fill="#FFFFFF" opacity="0.36"/>
+  <g transform="translate(405 830) scale(20)" fill="none" stroke="url(#car)" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4.2 16v-3.2l1.9-4.6A2 2 0 0 1 8 7h8a2 2 0 0 1 1.9 1.2l1.9 4.6V16"/>
+    <path d="M3 13.4h18v2.9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/>
+    <path d="M5.2 12.9h2M16.8 12.9h2"/>
+    <circle cx="7.2" cy="18" r="1.6"/>
+    <circle cx="16.8" cy="18" r="1.6"/>
+  </g>
 
-  <ellipse cx="645" cy="1580" rx="420" ry="60" fill="#A6325D" opacity="0.16" filter="url(#soft)"/>
-  <image href="car-white.svg" x="180" y="1020" width="930" height="465" />
+  <text x="645" y="1600" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Helvetica Neue, sans-serif" font-size="152" font-weight="600" fill="#2F262A" letter-spacing="6">我的老六</text>
+  <text x="645" y="1688" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Helvetica Neue, sans-serif" font-size="42" font-weight="400" fill="#8E7E85" letter-spacing="3">领克 06 Ultra · 用车账本</text>
 
-  <text x="645" y="1708" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Arial Rounded MT Bold, sans-serif" font-size="152" font-weight="700" fill="#FFFFFF" letter-spacing="8">粉领 06</text>
-  <text x="645" y="1796" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Avenir Next, sans-serif" font-size="48" font-weight="400" fill="#FFFFFF" opacity="0.82" letter-spacing="4">领克 06 Ultra · 用车账本</text>
-
-  <path d="M982 688c0-32 23.6-56.4 56.4-56.4 19.8 0 34.6 10.2 44.8 24.6 10.2-14.4 25-24.6 44.8-24.6 32.8 0 56.4 24.4 56.4 56.4 0 58.3-76.2 109.5-101.2 124.6C1058.2 797.5 982 746.3 982 688z" fill="#FFFFFF" opacity="0.18"/>
-  <text x="645" y="2470" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, sans-serif" font-size="34" fill="#FFFFFF" opacity="0.55">小粉的每一笔，都算得明明白白</text>
+  <line x1="570" y1="2280" x2="720" y2="2280" stroke="#D8C3CC" stroke-width="2"/>
+  <text x="645" y="2370" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, sans-serif" font-size="30" fill="#A2959A" letter-spacing="2">记录清楚，心里有数</text>
 </svg>

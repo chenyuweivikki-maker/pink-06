@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-粉领 06 · 本地静态服务器
+我的老六 · 本地静态服务器
 - 只监听 127.0.0.1，不暴露敏感文件
 - 无第三方依赖
 
@@ -45,18 +45,18 @@ class Pink06Handler(SimpleHTTPRequestHandler):
         super().end_headers()
 
     def log_message(self, fmt: str, *args) -> None:
-        print(f"[粉领06] {self.address_string()} {fmt % args}")
+        print(f"[我的老六] {self.address_string()} {fmt % args}")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="粉领 06 本地服务器")
+    parser = argparse.ArgumentParser(description="我的老六 本地服务器")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--no-open", action="store_true")
     args = parser.parse_args()
 
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Pink06Handler)
     url = f"http://127.0.0.1:{args.port}/"
-    print(f"粉领 06 已启动：{url}")
+    print(f"我的老六 已启动：{url}")
     print("按 Ctrl+C 停止。")
     if not args.no_open:
         threading.Thread(target=lambda: (time.sleep(0.45), webbrowser.open(url)), daemon=True).start()

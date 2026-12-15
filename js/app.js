@@ -1,4 +1,4 @@
-/* 粉领 06 · 页面与交互 */
+/* 我的老六 · 页面与交互 */
 
 import * as D from './data.js';
 import * as S from './store.js';
@@ -44,7 +44,7 @@ function init() {
     setTimeout(() => toast(loaded.warning, 'warn', 5200), 500);
   } else if (loaded.fresh) {
     setTimeout(() => {
-      toast('已按 12万 / 3.05% / 36期 算好：每月19日还 ¥3,492.39', 'info', 5000);
+      toast('账本准备好了，慢慢记就好。', 'info', 2800);
     }, 650);
   }
 }
@@ -92,9 +92,6 @@ function cloneState() {
   return JSON.parse(JSON.stringify(state));
 }
 
-function carImage(variant = 'pink', className = '') {
-  return `<img class="${className}" src="./assets/car-${variant}.svg" alt="" draggable="false" />`;
-}
 
 function money(value, digits = 2) {
   return D.money(value, digits);
@@ -209,7 +206,7 @@ function switchTab(tab) {
    ============================================================ */
 
 function brandMark() {
-  return `<span class="brand-mark" aria-hidden="true">${carImage('pink')}</span>`;
+  return `<span class="brand-mark" aria-hidden="true">${icon('car')}</span>`;
 }
 
 function topbarHTML({ title, subtitle, right = '', brandTag = 'h1' }) {
@@ -242,19 +239,20 @@ function datePill() {
 
 function homeHTML() {
   const now = new Date();
-  const totals = D.getTotals(state);
-  const loan = totals.loan;
   const odometer = D.getOdometerSummary(state);
   const monthKey = D.currentMonthKey();
-  const month = D.getMonthSummary(state, monthKey);
+  const monthExpenses = D.getMonthlyExpenses(state.expenses, monthKey);
+  const monthTotal = D.expenseTotal(monthExpenses);
   const recent = [...state.expenses].sort(D.sortRecordsDesc).slice(0, 3);
   const nickname = state.vehicle.nickname || '小粉';
   const brandSubtitle = `${state.vehicle.model} · ${state.vehicle.color}`;
-  const fuel = D.expenseTotal(state.expenses.filter((item) => item.category === 'fuel'));
+  let monthMeta = '还没有记录';
+  if (monthExpenses.length) monthMeta = `已记 ${monthExpenses.length} 笔`;
+  else if (state.expenses.length) monthMeta = '这个月还没有记录';
 
   return `
     ${topbarHTML({
-      title: '粉领 06',
+      title: D.APP_NAME,
       subtitle: brandSubtitle,
       brandTag: 'div',
       right: datePill(),
@@ -262,12 +260,17 @@ function homeHTML() {
 
     <section class="hello">
       <h1>${esc(D.greetingLabel(now))}，${esc(nickname)}</h1>
-      <p>今天也要开开心心出门呀。</p>
+      <p>慢慢开，不着急。</p>
     </section>
 
-    ${heroHTML(totals, loan)}
-
-    ${homeDueCardHTML(loan)}
+    <section class="home-summary">
+      <div class="home-summary-head">
+        <span class="eyebrow">本月用车</span>
+        <button class="text-btn" type="button" data-action="go-ledger">账单${icon('chevron-right')}</button>
+      </div>
+      <div class="home-summary-amount">${money(monthTotal)}</div>
+      <p class="home-summary-meta">${esc(monthMeta)}</p>
+    </section>
 
     <div class="quick-row">
       <button class="quick-btn primary" type="button" data-action="add-expense">
@@ -278,146 +281,28 @@ function homeHTML() {
       </button>
     </div>
 
-    ${odometerCardHTML(odometer, fuel)}
-
-    ${homeMonthCardHTML(month)}
+    <section class="card odometer-card">
+      <div class="card-head">
+        <p class="eyebrow">当前里程</p>
+        <button class="text-btn" type="button" data-action="edit-odometer">${icon('edit')}更新</button>
+      </div>
+      <div class="odometer-number">${D.niceCount(odometer.odometer)}<span class="odometer-unit">km</span></div>
+    </section>
 
     <section class="section-block">
       <div class="section-head">
         <h2>最近记录</h2>
-        <button class="text-btn" type="button" data-action="go-ledger">查看账单${icon('chevron-right')}</button>
+        <button class="text-btn" type="button" data-action="go-ledger">全部${icon('chevron-right')}</button>
       </div>
       ${recent.length ? `<div class="card record-list">${recent.map(recordRowHTML).join('')}</div>` : `
         <div class="card empty-state compact">
-          ${carImage('pink', 'empty-car')}
+          <span class="empty-icon">${icon('car')}</span>
           <h3>还没有用车记录</h3>
-          <p>装饰、油费、停车费……记下第一笔吧。</p>
+          <p>从第一笔装饰、油费或停车费开始。</p>
         </div>
       `}
     </section>
   `;
-}
-
-function heroHTML(totals, loan) {
-  const spent = D.splitMoney(totals.spent);
-  return `
-    <section class="hero" aria-label="已花总支出 ${esc(money(totals.spent))}">
-      ${carImage('white', 'hero-car')}
-      <div class="hero-label">已花总支出</div>
-      <div class="hero-amount" aria-hidden="true">
-        <span class="hero-currency">¥</span><span class="hero-integer">${spent.integer}</span><span class="hero-cents">.${spent.cents}</span>
-      </div>
-      <p class="hero-sub">已还贷 ${compactMoney(totals.loanPaid)} <span>·</span> 用车 ${compactMoney(totals.expenses)}</p>
-      <div class="hero-progress">
-        <div class="progress-track"><span style="width:${loan.progress}%"></span></div>
-        <div class="hero-footline">
-          <span>已还 ${loan.paidCount}/${loan.months} 期</span>
-          <span>含未还合计 ${compactMoney(totals.allIn)}</span>
-        </div>
-      </div>
-    </section>
-  `;
-}
-
-function homeDueCardHTML(loan) {
-  if (!loan.next) {
-    return `
-      <div class="due-card done">
-        <span class="due-icon">${icon('check')}</span>
-        <div class="due-copy">
-          <span class="due-kicker">还贷进度</span>
-          <b class="due-date">36 期已全部还清</b>
-          <span class="due-sub">辛苦啦，小粉彻底属于你啦。</span>
-        </div>
-      </div>
-    `;
-  }
-  const hint = D.dueHint(loan.next.dueDate);
-  const overdue = hint.startsWith('已逾期');
-  return `
-    <div class="due-card ${overdue ? 'overdue' : ''}">
-      <span class="due-icon">${icon('calendar')}</span>
-      <div class="due-copy">
-        <div class="due-kicker"><span>下一期还贷</span>${overdue ? `<em class="due-warn">${esc(hint)}</em>` : ''}</div>
-        <b class="due-date">${D.dateLabel(loan.next.dueDate, { weekday: true })}</b>
-        <span class="due-sub">第 ${loan.next.period} 期 · ${money(loan.next.payment)}${overdue ? '' : ` · ${esc(hint)}`}</span>
-      </div>
-      <button class="btn btn-pink btn-sm" type="button" data-action="checkin" data-period="${loan.next.period}">打卡</button>
-    </div>
-  `;
-}
-
-function odometerCardHTML(odometer, fuelTotal) {
-  const km = odometer.distance;
-  return `
-    <section class="card car-card">
-      <div class="card-head">
-        <div>
-          <p class="eyebrow">我的 06</p>
-          <h2 class="card-title">陪我走了多少路</h2>
-        </div>
-        <button class="text-btn" type="button" data-action="edit-odometer">${icon('edit')}更新公里数</button>
-      </div>
-      <div class="odometer-wrap">
-        <div class="odometer-main">
-          <span class="odometer-number">${D.niceCount(odometer.odometer)}</span>
-          <span class="odometer-unit">km</span>
-        </div>
-        ${carImage('pink', 'odometer-car')}
-      </div>
-      <div class="metric-grid">
-        <div class="metric">
-          <span class="metric-label">每公里已花</span>
-          <b class="metric-value">${odometer.costPerKm == null ? '--' : money(odometer.costPerKm)}</b>
-          <small>已花总支出 ÷ 行驶里程</small>
-        </div>
-        <div class="metric">
-          <span class="metric-label">累计油费</span>
-          <b class="metric-value">${compactMoney(fuelTotal)}</b>
-          <small>油费分类合计</small>
-        </div>
-      </div>
-      ${km === 0 ? '<p class="inline-hint">更新仪表盘上的公里数后，就能算出每公里成本。</p>' : ''}
-    </section>
-  `;
-}
-
-function homeMonthCardHTML(month) {
-  const monthName = D.monthShortLabel(month.monthKey);
-  const categories = D.getCategoryTotals(month.expenses).slice(0, 3);
-  const bars = categoryBarsHTML(month.expenses, 3);
-  let meta = '';
-  if (month.total === 0) meta = '这个月还没有支出。';
-  else if (month.count === 0) meta = `只打卡了还贷 ${compactMoney(month.loanTotal)}，还没有用车开销。`;
-  else meta = `用车 ${compactMoney(month.expenseTotal)} · 还贷 ${compactMoney(month.loanTotal)}`;
-  return `
-    <section class="card month-card">
-      <div class="card-head">
-        <div>
-          <p class="eyebrow">${monthName}总支出</p>
-          <div class="month-total">${compactMoney(month.total)}</div>
-        </div>
-        <button class="text-btn" type="button" data-action="go-ledger-month" data-month="${month.monthKey}">看账单${icon('chevron-right')}</button>
-      </div>
-      <p class="month-meta">${esc(meta)}</p>
-      ${categories.length ? bars : '<p class="empty-note">这个月的用车开销还是空的，下面记一笔就会出现在这里。</p>'}
-    </section>
-  `;
-}
-
-function categoryBarsHTML(expenses, limit = 3) {
-  const cats = D.getCategoryTotals(expenses).slice(0, limit);
-  if (!cats.length) return '';
-  const max = cats[0].amount || 1;
-  return `<div class="cat-bars">${cats.map((cat) => `
-    <div class="cat-item">
-      <div class="cat-row">
-        <span class="cat-label"><span class="cat-emoji">${cat.emoji}</span>${esc(cat.label)}</span>
-        <span class="cat-value">${compactMoney(cat.amount)}</span>
-      </div>
-      <div class="bar"><span style="width:${Math.max(8, Math.round((cat.amount / max) * 100))}%;background:${cat.color}"></span></div>
-    </div>
-  `).join('')}</div>`;
 }
 
 function recordRowHTML(record) {
@@ -431,12 +316,12 @@ function recordRowHTML(record) {
   const attachments = record.attachments?.length || 0;
   return `
     <button class="record" type="button" data-action="edit-expense" data-id="${esc(record.id)}" aria-label="${esc(`${title} ${money(record.amount)}`)}">
-      <span class="record-icon" style="background:${cat.tint}">${cat.emoji}</span>
+      <span class="record-icon">${icon(cat.icon)}</span>
       <span class="record-main">
         <span class="record-title">${esc(title)}</span>
         <span class="record-meta">${esc(metaParts.join(' · '))}${attachments ? `<span class="record-attach">${icon('image')}${attachments}</span>` : ''}</span>
       </span>
-      <span class="record-amount">-${money(record.amount)}</span>
+      <span class="record-amount">${money(record.amount)}</span>
     </button>
   `;
 }
@@ -455,20 +340,19 @@ function ledgerHTML() {
     .filter((item) => ui.ledgerCategory === 'all' || item.category === ui.ledgerCategory)
     .sort(D.sortRecordsDesc);
   const groups = D.groupExpensesByDate(selectedExpenses);
-  const amount = D.splitMoney(month.expenseTotal);
   const hasAnyRecords = state.expenses.length > 0;
   const filterActive = ui.ledgerCategory !== 'all';
 
   return `
     ${topbarHTML({
       title: '账单',
-      subtitle: '领克 App 里的花销，也能放进来',
+      subtitle: '按月看看',
       right: topAction({ label: '领克抄录', action: 'add-lynk', iconName: 'camera' }),
     })}
 
     <div class="month-switcher">
       <button class="month-nav" type="button" data-action="month-prev" aria-label="上个月">${icon('chevron-left')}</button>
-      <button class="month-label" type="button" data-action="month-current" aria-label="${isCurrent ? '回到本月' : '回到本月'}">
+      <button class="month-label" type="button" data-action="month-current">
         <span>${D.monthLabel(ui.ledgerMonth)}</span>
         ${isCurrent ? '' : '<small>点一下回到本月</small>'}
       </button>
@@ -478,11 +362,10 @@ function ledgerHTML() {
     <section class="card ledger-summary">
       <div class="summary-row">
         <div>
-          <p class="eyebrow">${isCurrent ? '本月' : '当月'}用车开销</p>
-          <div class="ledger-amount" aria-hidden="true"><span class="currency">¥</span><span class="integer">${amount.integer}</span><span class="cents">.${amount.cents}</span></div>
-          <p class="ledger-meta">共 ${month.count} 笔 · 不含还贷</p>
+          <p class="eyebrow">${isCurrent ? '本月' : '当月'}用车</p>
+          <div class="ledger-amount">${money(month.expenseTotal)}</div>
+          <p class="ledger-meta">共 ${month.count} 笔</p>
         </div>
-        ${carImage('pink', 'summary-car')}
       </div>
     </section>
 
@@ -490,7 +373,7 @@ function ledgerHTML() {
       <button class="chip ${!filterActive ? 'active' : ''}" type="button" data-action="category-filter" data-category="all">全部</button>
       ${D.CATEGORIES.map((cat) => `
         <button class="chip ${ui.ledgerCategory === cat.id ? 'active' : ''}" type="button" data-action="category-filter" data-category="${cat.id}">
-          <span aria-hidden="true">${cat.emoji}</span>${esc(cat.label)}
+          ${esc(cat.label)}
         </button>
       `).join('')}
     </div>
@@ -514,8 +397,8 @@ function ledgerHTML() {
       </div>
     ` : `
       <div class="card empty-state">
-        ${carImage('pink', 'empty-car')}
-        <h3>${filterActive ? '这个分类还没有记录' : (hasAnyRecords ? '这个月还没有记录' : '账本还是空空的')}</h3>
+        <span class="empty-icon">${icon('book')}</span>
+        <h3>${filterActive ? '这个分类还没有记录' : (hasAnyRecords ? '这个月还没有记录' : '账本还是空的')}</h3>
         <p>${filterActive ? '换个分类看看，或者记下这一笔。' : (hasAnyRecords ? '可以看看其他月份，或者从领克 App 抄一笔过来。' : '装饰、工具、油费、停车费……从第一笔开始。')}</p>
         <div class="empty-actions">
           ${filterActive ? `<button class="btn btn-soft" type="button" data-action="category-filter" data-category="all">看看全部</button>` : ''}
@@ -532,7 +415,6 @@ function ledgerHTML() {
 
 function loanHTML() {
   const loan = D.getLoanSummary(state);
-  const remaining = D.splitMoney(loan.remaining);
   const included = loan.included || D.LOAN_DEFAULTS.included;
   const paidRows = loan.schedule
     .filter((row) => loan.payments[String(row.period)])
@@ -543,45 +425,20 @@ function loanHTML() {
     ${topbarHTML({
       title: '还贷',
       subtitle: '12万 · 3.05% · 36期',
-      right: `<span class="mini-chip">每月${loan.dueDay}日</span>`,
+      right: `<span class="top-note">每月${loan.dueDay}日</span>`,
     })}
-
-    <section class="loan-hero">
-      <div class="loan-hero-top">
-        <span class="loan-label">剩余待还</span>
-        <span class="loan-pill">含利息</span>
-      </div>
-      <div class="loan-amount" aria-label="${esc(money(loan.remaining))}">
-        <span class="currency">¥</span><span class="integer">${remaining.integer}</span><span class="cents">.${remaining.cents}</span>
-      </div>
-      <p class="loan-sub">已还 ${loan.paidCount}/${loan.months} 期 · 已还 ${compactMoney(loan.paidTotal)}</p>
-      <div class="progress-track"><span style="width:${loan.progress}%"></span></div>
-      <div class="loan-hero-foot">
-        <span>${D.dateLabel(loan.firstDueDate, { year: true })} 起</span>
-        <span>${D.dateLabel(finalDate, { year: true })} 止</span>
-      </div>
-    </section>
 
     ${loanNextHTML(loan)}
 
-    <section class="card loan-facts">
-      <div class="fact-grid">
-        <div class="fact"><span>月供</span><b>${money(loan.monthlyPayment)}</b></div>
-        <div class="fact"><span>年利率</span><b>${loan.annualRate}%</b></div>
-        <div class="fact"><span>还款日</span><b>每月 ${loan.dueDay} 日</b></div>
+    <section class="card loan-progress">
+      <div class="card-head">
+        <span class="eyebrow">还款进度</span>
+        <span class="progress-count">已还 ${loan.paidCount}/${loan.months} 期</span>
       </div>
-      <div class="fact-rows">
-        <div><span>贷款本金</span><b>${money(loan.principal)}</b></div>
-        <div><span>预计总利息</span><b>${money(loan.totalInterest)}</b></div>
-        <div><span>计划总还款</span><b>${money(loan.totalRepayment)}</b></div>
-      </div>
-      <div class="included-box">
-        <span class="included-title">贷款里已经包含</span>
-        <div class="included-pills">
-          <span>首年保险 ${money(included.insurance, 0)}</span>
-          <span>上牌 ${money(included.registration, 0)}</span>
-        </div>
-        <p>首年保险含全损险、三者、交强等；两项不重复计入用车开销。</p>
+      <div class="progress-track"><span style="width:${loan.progress}%"></span></div>
+      <div class="progress-rows">
+        <div><span>已还金额</span><b>${money(loan.paidTotal)}</b></div>
+        <div><span>剩余待还</span><b>${money(loan.remaining)}</b></div>
       </div>
     </section>
 
@@ -593,6 +450,23 @@ function loanHTML() {
       </span>
       ${icon('chevron-right', 'link-arrow')}
     </button>
+
+    <details class="card info-card">
+      <summary>
+        <span>贷款信息</span>
+        ${icon('chevron-right', 'summary-arrow')}
+      </summary>
+      <div class="info-body">
+        <div class="info-row"><span>贷款本金</span><b>${money(loan.principal)}</b></div>
+        <div class="info-row"><span>预计总利息</span><b>${money(loan.totalInterest)}</b></div>
+        <div class="info-row"><span>计划总还款</span><b>${money(loan.totalRepayment)}</b></div>
+        <div class="info-row"><span>月供</span><b>${money(loan.monthlyPayment)}</b></div>
+        <div class="info-row"><span>年利率</span><b>${loan.annualRate}%</b></div>
+        <div class="info-row"><span>首期还款</span><b>${D.dateLabel(loan.firstDueDate, { year: true })}</b></div>
+        <div class="info-row"><span>末期还款</span><b>${D.dateLabel(finalDate, { year: true })}</b></div>
+        <div class="included-note">首年保险 ${money(included.insurance, 0)}（含全损险、三者、交强等）和上牌 ${money(included.registration, 0)} 已包含在贷款内，不重复计入用车开销。</div>
+      </div>
+    </details>
 
     <section class="section-block">
       <div class="section-head">
@@ -611,7 +485,7 @@ function loanHTML() {
                   <span class="record-title">第 ${row.period} 期</span>
                   <span class="record-meta">${D.dateLabel(paid.paidAt, { year: false })} 打卡${tip}</span>
                 </span>
-                <span class="record-amount paid-amount">${money(paid.amount)}</span>
+                <span class="record-amount">${money(paid.amount)}</span>
               </button>
             `;
           }).join('')}
@@ -620,7 +494,7 @@ function loanHTML() {
         <div class="card empty-state compact">
           <span class="empty-icon">${icon('calendar')}</span>
           <h3>还没有打卡记录</h3>
-          <p>${loan.next ? `下一期是 ${D.dateLabel(loan.next.dueDate, { year: true, weekday: true })}，提前或当天都可以打卡。` : '每一期还贷都会在这里留下记录。'}</p>
+          <p>${loan.next ? `下一期是 ${D.dateLabel(loan.next.dueDate, { year: true, weekday: true })}。` : '每一期还贷都会在这里留下记录。'}</p>
         </div>
       `}
     </section>
@@ -630,30 +504,25 @@ function loanHTML() {
 function loanNextHTML(loan) {
   if (!loan.next) {
     return `
-      <section class="loan-next done">
-        <div class="loan-next-head"><span class="loan-pill light">贷款进度</span></div>
-        <div class="loan-next-done">${icon('check')}<span>36 期全部还清啦</span></div>
-        <p class="loan-next-note">每一期都按时打卡，辛苦啦。</p>
+      <section class="card next-card done">
+        <div class="next-head"><span class="eyebrow">还贷</span><span class="next-hint">已完成</span></div>
+        <div class="done-line">${icon('check')}<span>36 期已全部还清</span></div>
+        <p class="next-note">不用再打卡了。</p>
       </section>
     `;
   }
   const hint = D.dueHint(loan.next.dueDate);
   const overdue = hint.startsWith('已逾期');
   return `
-    <section class="loan-next ${overdue ? 'overdue' : ''}">
-      <div class="loan-next-head">
-        <span class="loan-pill light">下一期 · 第 ${loan.next.period} 期</span>
-        <span class="loan-next-hint">${esc(hint)}</span>
+    <section class="card next-card ${overdue ? 'overdue' : ''}">
+      <div class="next-head">
+        <span class="eyebrow">下一期 · 第 ${loan.next.period} 期</span>
+        <span class="next-hint">${esc(hint)}</span>
       </div>
-      <div class="loan-next-main">
-        <div>
-          <div class="loan-next-date">${D.dateLabel(loan.next.dueDate, { weekday: true })}</div>
-          <div class="loan-next-note">每月 ${loan.dueDay} 日 · 等额本息</div>
-        </div>
-        <div class="loan-next-amount">${money(loan.next.payment)}</div>
-      </div>
-      <button class="btn btn-white btn-block" type="button" data-action="checkin" data-period="${loan.next.period}">
-        ${icon('check')}打卡这期
+      <div class="next-date">${D.dateLabel(loan.next.dueDate, { weekday: true })}</div>
+      <div class="next-amount">${money(loan.next.payment)}</div>
+      <button class="btn btn-primary btn-block" type="button" data-action="checkin" data-period="${loan.next.period}">
+        ${icon('check')}打卡
       </button>
     </section>
   `;
@@ -664,30 +533,28 @@ function loanNextHTML(loan) {
    ============================================================ */
 
 function meHTML() {
-  const totals = D.getTotals(state);
   const vehicle = state.vehicle;
+  const odometer = D.getOdometerSummary(state);
+  const totalUsage = D.expenseTotal(state.expenses);
+  const fuel = D.expenseTotal(state.expenses.filter((item) => item.category === 'fuel'));
   const lastBackup = state.meta.lastBackupAt
     ? backupTimeLabel(state.meta.lastBackupAt)
     : '还没有备份过';
-  const included = state.loan.included || D.LOAN_DEFAULTS.included;
 
   return `
     ${topbarHTML({
       title: '我的',
-      subtitle: '小粉的档案、备份和安装说明',
+      subtitle: '车辆与数据',
     })}
 
     <section class="card vehicle-card">
       <div class="card-head">
-        <p class="eyebrow">我的 06</p>
+        <p class="eyebrow">车辆</p>
         <button class="text-btn" type="button" data-action="edit-vehicle">${icon('edit')}编辑</button>
       </div>
-      <div class="vehicle-hero">
-        <div class="vehicle-copy">
-          <h2>${esc(vehicle.nickname || '小粉')}</h2>
-          <p>${esc(vehicle.model)} · ${esc(vehicle.color)}</p>
-        </div>
-        ${carImage('pink', 'vehicle-car')}
+      <div class="vehicle-copy">
+        <h2>${esc(vehicle.nickname || '小粉')}</h2>
+        <p>${esc(vehicle.model)} · ${esc(vehicle.color)}</p>
       </div>
       <div class="mini-chips">
         <span>${vehicle.plate ? `车牌 ${esc(vehicle.plate)}` : '车牌还没填'}</span>
@@ -696,49 +563,35 @@ function meHTML() {
       </div>
     </section>
 
-    <section class="card cost-card">
+    <section class="card usage-card">
       <div class="card-head">
         <div>
-          <p class="eyebrow">买车这笔账</p>
-          <h2 class="card-title">小粉的成本总账</h2>
+          <p class="eyebrow">累计用车</p>
+          <div class="usage-amount">${money(totalUsage)}</div>
         </div>
-        <span class="mini-chip">36 期</span>
+        <span class="usage-count">${state.expenses.length} 笔</span>
       </div>
-      <div class="cost-rows">
-        <div><span>贷款本金</span><b>${money(totals.loan.principal)}</b></div>
-        <div><span>预计总利息</span><b>${money(totals.loan.totalInterest)}</b></div>
-        <div><span>已打卡还贷</span><b>${money(totals.loanPaid)}</b></div>
-        <div><span>用车开销</span><b>${money(totals.expenses)}</b></div>
+      <div class="stat-grid">
+        <div class="stat">
+          <span>每公里用车</span>
+          <b>${odometer.costPerKm == null ? '--' : money(odometer.costPerKm)}</b>
+        </div>
+        <div class="stat">
+          <span>累计油费</span>
+          <b>${compactMoney(fuel)}</b>
+        </div>
+        <div class="stat">
+          <span>行驶里程</span>
+          <b>${D.niceCount(odometer.distance)} km</b>
+        </div>
       </div>
-      <div class="cost-result">
-        <span>已花总支出</span>
-        <b>${money(totals.spent)}</b>
-        <small>已打卡还贷 + 用车开销</small>
-      </div>
-      <div class="cost-allin">
-        <span>含未还总支出</span>
-        <b>${money(totals.allIn)}</b>
-      </div>
-      <p class="included-note">首年保险 ${money(included.insurance, 0)}（含全损险、三者、交强等）和上牌 ${money(included.registration, 0)} 已经含在 12 万贷款里，没有再加一遍。</p>
+      <p class="card-note">只统计你记下的用车开销。</p>
     </section>
-
-    <details class="card explain-card">
-      <summary>
-        <span>这些数字怎么算的？</span>
-        ${icon('chevron-right', 'summary-arrow')}
-      </summary>
-      <div class="explain-body">
-        <p><b>已花总支出</b> = 已经打卡还掉的贷款（含利息） + 已记的用车开销。</p>
-        <p><b>含未还总支出</b> = 已花总支出 + 还没还的月供。</p>
-        <p><b>每公里已花</b> = 已花总支出 ÷（当前里程 − 初始里程）。</p>
-        <p><b>首年保险、上牌</b> 已包含在 12 万贷款里，不再重复加。</p>
-      </div>
-    </details>
 
     <section class="card data-card">
       <div class="card-head">
         <div>
-          <p class="eyebrow">数据小抽屉</p>
+          <p class="eyebrow">数据</p>
           <h2 class="card-title">备份与恢复</h2>
         </div>
         <span class="data-size">${S.stateSizeText(state)}</span>
@@ -754,7 +607,7 @@ function meHTML() {
         ${icon('chevron-right', 'data-arrow')}
       </button>
       <p class="data-note">上次备份：${esc(lastBackup)}</p>
-      <p class="data-note">数据只保存在这台手机的浏览器里，不会上传到任何地方。换手机前记得先导出。</p>
+      <p class="data-note">数据只保存在这台手机的浏览器里，不会上传。换手机前记得先导出。</p>
       <button class="danger-link" type="button" data-action="clear-data">${icon('trash')}清空全部数据</button>
     </section>
 
@@ -769,13 +622,13 @@ function meHTML() {
       <ol class="install-steps">
         <li><span>1</span><p>用 Safari 打开这个页面</p></li>
         <li><span>2</span><p>点底部「分享」→「添加到主屏幕」</p></li>
-        <li><span>3</span><p>以后从桌面上的「粉领06」打开</p></li>
+        <li><span>3</span><p>以后从桌面上的「我的老六」打开</p></li>
       </ol>
     </section>
 
     <footer class="app-footer">
-      <p>粉领 06 · v${D.APP_VERSION}</p>
-      <p>小粉的每一笔，都算得明明白白。</p>
+      <p>我的老六 · v${D.APP_VERSION}</p>
+      <p>记录清楚，心里有数。</p>
     </footer>
   `;
 }
@@ -889,7 +742,7 @@ function expenseSheetHTML(sheet) {
       <span class="source-icon">${icon('image')}</span>
       <div>
         <b>从领克 App 抄过来</b>
-        <p>先上传截图，再把金额和日期填进去，之后也好核对。</p>
+        <p>先上传截图，再把金额和日期填进去。</p>
       </div>
     </div>
   ` : '';
@@ -909,7 +762,7 @@ function expenseSheetHTML(sheet) {
       <div class="category-picker" role="group" aria-label="选择开销分类">
         ${D.CATEGORIES.map((cat) => `
           <button class="category-option ${sheet.category === cat.id ? 'selected' : ''}" type="button" data-action="pick-category" data-category="${cat.id}" aria-pressed="${sheet.category === cat.id ? 'true' : 'false'}">
-            <span class="category-emoji" style="background:${cat.tint}">${cat.emoji}</span>
+            <span class="category-icon">${icon(cat.icon)}</span>
             <span class="category-name">${esc(cat.label)}</span>
           </button>
         `).join('')}
@@ -1217,7 +1070,7 @@ async function saveExpenseFromForm(form) {
   renderAll();
 
   const cat = D.categoryOf(category);
-  let message = `${sheet.editing ? '记录已更新' : '已记下'} · ${cat.emoji} ${cat.label} ${money(amount)}`;
+  let message = `${sheet.editing ? '记录已更新' : '已记下'} · ${cat.label} ${money(amount)}`;
   if (mileageUpdated) message += ` · 公里数 ${D.niceCount(mileage)} km`;
   if (failedCount > 0) message += ` · ${failedCount} 张截图没存上`;
   toast(message, failedCount > 0 ? 'warn' : 'ok', 3400);
@@ -1282,7 +1135,7 @@ function paymentSheetHTML(sheet) {
       <span class="field-label">备注 <small>选填</small></span>
       <input class="input" type="text" id="payment-note" name="note" maxlength="60" placeholder="例如：提前还 / 银行当天扣款" value="${esc(noteValue)}" />
     </label>
-    <p class="field-hint">${paid ? '撤销打卡会把这期恢复成待还。' : '打卡后会算进「已花总支出」，也会更新 36 期进度。'}</p>
+    <p class="field-hint">${paid ? '撤销打卡会把这期恢复成待还。' : '打卡后会更新 36 期进度和还贷记录。'}</p>
   `;
 
   const footer = `
@@ -1352,7 +1205,7 @@ function askUndoPayment() {
   if (!paid) return;
   askConfirm({
     title: `撤销第 ${sheet.period} 期打卡？`,
-    message: `这期 ${money(paid.amount)} 的还贷记录会移除，「已花总支出」和进度也会跟着变回未还。`,
+    message: `这期 ${money(paid.amount)} 的还贷记录会移除，进度也会跟着变回未还。`,
     confirmText: '撤销打卡',
     tone: 'danger',
     iconName: 'trash',
@@ -1567,10 +1420,10 @@ function odometerSheetHTML() {
       <input class="amount-input input-odometer" type="text" inputmode="numeric" id="odometer-value" name="odometer" maxlength="7" value="${esc(String(vehicle.odometer ?? 0))}" />
     </label>
     <p class="field-hint">填仪表盘上的总里程，不是这一趟的里程。初始里程是 ${D.niceCount(vehicle.initialOdometer)} km。</p>
-    <p class="field-hint">可以改小来修正录错的数字；每公里成本会按「当前里程 − 初始里程」自动重算。</p>
+    <p class="field-hint">可以改小来修正录错的数字；每公里用车会按「当前里程 − 初始里程」自动重算。</p>
   `;
   const footer = '<div class="sheet-actions"><button class="btn btn-primary" type="submit">保存公里数</button></div>';
-  return sheetShell({ id: 'odometer', title: '更新公里数', subtitle: '里程越准，每公里成本越有用', body, formId: 'odometer-form', footer, type: 'odometer' });
+  return sheetShell({ id: 'odometer', title: '更新公里数', subtitle: '里程越准，每公里用车越准', body, formId: 'odometer-form', footer, type: 'odometer' });
 }
 
 function saveOdometerFromForm(form) {
@@ -1673,7 +1526,7 @@ function askDeleteExpense() {
   const cat = D.categoryOf(record.category);
   askConfirm({
     title: '删除这笔记录？',
-    message: `${cat.emoji} ${esc(record.note || cat.label)} · ${money(record.amount)}<br />删除后就会从账本里消失，不能恢复。`,
+    message: `${esc(record.note || cat.label)} · ${money(record.amount)}<br />删除后就会从账本里消失，不能恢复。`,
     confirmText: '删除',
     tone: 'danger',
     iconName: 'trash',

@@ -1,7 +1,7 @@
-/* 粉领 06 · 数据与计算（不依赖任何外部库） */
+/* 我的老六 · 数据与计算（不依赖任何外部库） */
 
-export const APP_NAME = '粉领 06';
-export const APP_VERSION = '1.0.0';
+export const APP_NAME = '我的老六';
+export const APP_VERSION = '1.0.1';
 export const STORAGE_KEY = 'pink06.state.v1';
 
 export const LOAN_DEFAULTS = Object.freeze({
@@ -14,16 +14,16 @@ export const LOAN_DEFAULTS = Object.freeze({
 });
 
 export const CATEGORIES = Object.freeze([
-  { id: 'decor', label: '装饰', emoji: '🎀', color: '#F58FB4', tint: '#FFF0F6' },
-  { id: 'tools', label: '工具', emoji: '🧰', color: '#F0A36B', tint: '#FFF5EC' },
-  { id: 'fuel', label: '油费', emoji: '⛽', color: '#F28C86', tint: '#FFF1EF' },
-  { id: 'parking', label: '停车费', emoji: '🅿️', color: '#B7A3F2', tint: '#F5F1FF' },
-  { id: 'maintenance', label: '保养', emoji: '🛠️', color: '#86BFA6', tint: '#EFFAF5' },
-  { id: 'wash', label: '洗车', emoji: '🫧', color: '#8BC6ED', tint: '#EFF8FF' },
-  { id: 'violation', label: '违章', emoji: '🚨', color: '#F06782', tint: '#FFF0F3' },
-  { id: 'insurance', label: '保险', emoji: '🛡️', color: '#EDB45E', tint: '#FFF8EC' },
-  { id: 'etc', label: 'ETC', emoji: '🛣️', color: '#9BAFC6', tint: '#F3F6FA' },
-  { id: 'other', label: '其他', emoji: '✨', color: '#D891B2', tint: '#FBF1F7' },
+  { id: 'decor', label: '装饰', icon: 'tag' },
+  { id: 'tools', label: '工具', icon: 'tool' },
+  { id: 'fuel', label: '油费', icon: 'fuel' },
+  { id: 'parking', label: '停车费', icon: 'parking' },
+  { id: 'maintenance', label: '保养', icon: 'wrench' },
+  { id: 'wash', label: '洗车', icon: 'droplet' },
+  { id: 'violation', label: '违章', icon: 'alert' },
+  { id: 'insurance', label: '保险', icon: 'shield' },
+  { id: 'etc', label: 'ETC', icon: 'road' },
+  { id: 'other', label: '其他', icon: 'more' },
 ]);
 
 export const CATEGORY_MAP = Object.fromEntries(CATEGORIES.map((item) => [item.id, item]));
@@ -348,7 +348,8 @@ export function getOdometerSummary(state) {
   const totalDistance = Math.max(0, Math.round(Number(state.vehicle.odometer) || 0));
   const initial = Math.max(0, Math.round(Number(state.vehicle.initialOdometer) || 0));
   const distance = Math.max(0, totalDistance - initial);
-  const spent = round2(getLoanSummary(state).paidTotal + expenseTotal(state.expenses));
+  /* 首页/我的里的每公里只按用车开销算，不把贷款月供混进来。 */
+  const spent = expenseTotal(state.expenses);
   return {
     odometer: totalDistance,
     initial,
