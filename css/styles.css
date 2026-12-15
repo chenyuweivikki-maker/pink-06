@@ -322,9 +322,9 @@ img {
 }
 
 .quick-btn.primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #fff;
+  border-color: #e7c8d4;
+  background: #f3dce5;
+  color: var(--accent-strong);
 }
 
 /* ---------- 卡片与通用组件 ---------- */
@@ -606,9 +606,9 @@ img {
 }
 
 .btn-primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #fff;
+  border-color: #e7c8d4;
+  background: #f3dce5;
+  color: var(--accent-strong);
 }
 
 .btn-soft {
@@ -2348,8 +2348,8 @@ select.input {
   }
 
   .quick-btn.primary:hover {
-    background-color: var(--accent);
-    color: #fff;
+    background-color: #efd2de;
+    color: var(--accent-strong);
   }
 
   .top-action:hover,
