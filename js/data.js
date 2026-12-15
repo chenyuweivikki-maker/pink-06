@@ -1,7 +1,7 @@
 /* 我的老六 · 数据与计算（不依赖任何外部库） */
 
 export const APP_NAME = '我的老六';
-export const APP_VERSION = '1.0.1';
+export const APP_VERSION = '1.1.0';
 export const STORAGE_KEY = 'pink06.state.v1';
 
 export const LOAN_DEFAULTS = Object.freeze({
@@ -302,6 +302,40 @@ export function sortRecordsDesc(a, b) {
     return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
   }
   return String(b.date).localeCompare(String(a.date));
+}
+
+export function getDaysInMonthKey(monthKey) {
+  const [year, month] = String(monthKey).split('-').map(Number);
+  return new Date(year, month, 0).getDate();
+}
+
+/** 最近 count 个月（截止到 endMonthKey，包含当月）的用车开销。 */
+export function getMonthlySeries(expenses, endMonthKey, count = 6) {
+  const keys = [];
+  for (let offset = count - 1; offset >= 0; offset -= 1) {
+    keys.push(shiftMonthKey(endMonthKey, -offset));
+  }
+  const totals = new Map(keys.map((key) => [key, 0]));
+  for (const item of expenses || []) {
+    const key = monthKeyOf(item.date);
+    if (!totals.has(key)) continue;
+    totals.set(key, round2(totals.get(key) + (Number(item.amount) || 0)));
+  }
+  return keys.map((key) => ({ monthKey: key, label: monthShortLabel(key), amount: totals.get(key) || 0 }));
+}
+
+/** 某个自然月每天的花费；没有记录的日期为 0。 */
+export function getDailySeries(expenses, monthKey) {
+  const days = getDaysInMonthKey(monthKey);
+  const values = Array(days).fill(0);
+  for (const item of expenses || []) {
+    if (monthKeyOf(item.date) !== monthKey) continue;
+    const day = Number(String(item.date).slice(8, 10));
+    if (day >= 1 && day <= days) {
+      values[day - 1] = round2(values[day - 1] + (Number(item.amount) || 0));
+    }
+  }
+  return { days, values };
 }
 
 export function getMonthlyLoanPaid(payments, monthKey) {

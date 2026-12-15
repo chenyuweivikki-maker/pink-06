@@ -2,6 +2,7 @@
 
 import * as D from './data.js';
 import * as S from './store.js';
+import * as AI from './ai.js';
 
 const viewEl = document.getElementById('view');
 const tabbarEl = document.getElementById('tabbar');
@@ -21,6 +22,7 @@ const ui = {
   tab: 'home',
   ledgerMonth: D.currentMonthKey(),
   ledgerCategory: 'all',
+  trendMode: 'monthly',
   sheet: null,
   confirm: null,
 };
@@ -41,10 +43,12 @@ function init() {
   registerServiceWorker();
 
   if (loaded.warning) {
-    setTimeout(() => toast(loaded.warning, 'warn', 5200), 500);
+    setTimeout(() => {
+      if (!ui.sheet) toast(loaded.warning, 'warn', 5200);
+    }, 500);
   } else if (loaded.fresh) {
     setTimeout(() => {
-      toast('账本准备好了，慢慢记就好。', 'info', 2800);
+      if (!ui.sheet) toast('账本准备好了，慢慢记就好。', 'info', 2800);
     }, 650);
   }
 }
@@ -326,6 +330,150 @@ function recordRowHTML(record) {
   `;
 }
 
+/* ---------- 花费趋势图 ---------- */
+
+function niceCeil(value) {
+  if (!Number.isFinite(value) || value <= 0) return 100;
+  const exponent = Math.floor(Math.log10(value));
+  const base = 10 ** exponent;
+  const fraction = value / base;
+  const steps = [1, 2, 2.5, 5, 8, 10];
+  const nice = steps.find((step) => fraction <= step) || 10;
+  return Math.max(1, Math.ceil(nice * base));
+}
+
+function pickTickIndices(count, maxTicks = 5) {
+  if (count <= 1) return [0];
+  if (count <= maxTicks) return Array.from({ length: count }, (_, index) => index);
+  const indices = new Set();
+  for (let i = 0; i < maxTicks; i += 1) {
+    indices.add(Math.round((i * (count - 1)) / (maxTicks - 1)));
+  }
+  return [...indices].sort((a, b) => a - b);
+}
+
+function trendPath(points, top, baseline) {
+  if (points.length < 2) return '';
+  const tension = 0.16;
+  let d = `M${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const p0 = points[i - 1] || points[i];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[i + 2] || p2;
+    const c1x = p1.x + (p2.x - p0.x) * tension;
+    const c1y = Math.max(top, Math.min(baseline, p1.y + (p2.y - p0.y) * tension));
+    const c2x = p2.x - (p3.x - p1.x) * tension;
+    const c2y = Math.max(top, Math.min(baseline, p2.y - (p3.y - p1.y) * tension));
+    d += ` C${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  }
+  return d;
+}
+
+function trendChartHTML(values, tickLabels, ariaLabel) {
+  const width = 320;
+  const height = 154;
+  const left = 38;
+  const right = 8;
+  const top = 16;
+  const bottom = 24;
+  const plotWidth = width - left - right;
+  const baseline = height - bottom;
+  const plotHeight = baseline - top;
+  const yMax = niceCeil(Math.max(...values, 0));
+  const n = values.length;
+  const xAt = (index) => left + (n <= 1 ? plotWidth / 2 : (index / (n - 1)) * plotWidth);
+  const yAt = (amount) => baseline - (amount / yMax) * plotHeight;
+  const points = values.map((amount, index) => ({ x: xAt(index), y: yAt(amount) }));
+  const line = n > 1 ? trendPath(points, top + 2, baseline) : '';
+  const first = points[0] || { x: left, y: baseline };
+  const last = points[points.length - 1] || { x: left, y: baseline };
+  const area = line ? `${line} L${last.x.toFixed(1)} ${baseline} L${first.x.toFixed(1)} ${baseline} Z` : '';
+  const grid = `
+    <line class="trend-grid" x1="${left}" y1="${baseline}" x2="${width - right}" y2="${baseline}" />
+    <line class="trend-grid" x1="${left}" y1="${(top + baseline) / 2}" x2="${width - right}" y2="${(top + baseline) / 2}" />
+    <line class="trend-grid" x1="${left}" y1="${top}" x2="${width - right}" y2="${top}" />
+  `;
+  const yLabels = [
+    { y: baseline, value: 0 },
+    { y: (top + baseline) / 2, value: yMax / 2 },
+    { y: top, value: yMax },
+  ].map((item) => `<text class="trend-axis" x="${left - 6}" y="${(item.y + 3.5).toFixed(1)}" text-anchor="end">${compactMoney(item.value)}</text>`).join('');
+  const xLabels = (tickLabels || []).map((tick) => `<text class="trend-axis" x="${xAt(tick.index).toFixed(1)}" y="${height - 6}" text-anchor="middle">${esc(tick.label)}</text>`).join('');
+  const dots = values.map((amount, index) => (amount > 0
+    ? `<circle class="trend-dot" cx="${xAt(index).toFixed(1)}" cy="${yAt(amount).toFixed(1)}" r="2.1" />`
+    : '')).join('');
+
+  return `
+    <svg class="trend-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(ariaLabel)}">
+      <defs>
+        <linearGradient id="trend-area" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#a45c73" stop-opacity="0.18" />
+          <stop offset="1" stop-color="#a45c73" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+      ${grid}
+      ${yLabels}
+      ${area ? `<path d="${area}" fill="url(#trend-area)" />` : ''}
+      ${line ? `<path class="trend-line" d="${line}" />` : ''}
+      ${dots}
+      ${xLabels}
+    </svg>
+  `;
+}
+
+function trendCardHTML() {
+  const currentMonth = D.currentMonthKey();
+  const mode = ui.trendMode === 'daily' ? 'daily' : 'monthly';
+  let values = [];
+  let tickLabels = [];
+  let ariaLabel = '';
+  let summary = '';
+  let emptyHint = '';
+
+  if (mode === 'daily') {
+    const daily = D.getDailySeries(state.expenses, ui.ledgerMonth);
+    let limit = daily.days;
+    if (ui.ledgerMonth === currentMonth) {
+      limit = Math.max(1, Math.min(daily.days, Number(D.todayYMD().slice(8, 10)) || 1));
+    }
+    values = daily.values.slice(0, limit);
+    tickLabels = pickTickIndices(values.length, 5).map((index) => ({ index, label: `${index + 1}日` }));
+    ariaLabel = `${D.monthLabel(ui.ledgerMonth)}每日用车开销趋势`;
+    summary = `日均 ${money((values.reduce((sum, value) => sum + value, 0)) / Math.max(1, values.length))}`;
+    emptyHint = '记下这个月的花销后，这里会出现每日曲线。';
+  } else {
+    const series = D.getMonthlySeries(state.expenses, ui.ledgerMonth, 6);
+    values = series.map((item) => item.amount);
+    tickLabels = series.map((item, index) => ({ index, label: item.label }));
+    ariaLabel = `近6个月用车开销趋势`;
+    summary = `近6个月合计 ${money(values.reduce((sum, value) => sum + value, 0))}`;
+    emptyHint = '有记录后，这里会出现近6个月趋势。';
+  }
+
+  const hasData = values.some((value) => Number(value) > 0);
+  const chart = hasData
+    ? `<div class="trend-chart">${trendChartHTML(values, tickLabels, ariaLabel)}</div>`
+    : `<div class="trend-empty"><span></span><p>${esc(emptyHint)}</p></div>`;
+
+  return `
+    <section class="card trend-card">
+      <div class="trend-head">
+        <div>
+          <p class="eyebrow">花费趋势</p>
+          <p class="trend-scope">全部用车</p>
+        </div>
+        <div class="trend-switch" role="group" aria-label="趋势范围">
+          <button class="trend-tab ${mode === 'monthly' ? 'active' : ''}" type="button" data-action="trend-mode" data-mode="monthly" aria-pressed="${mode === 'monthly'}">近6月</button>
+          <button class="trend-tab ${mode === 'daily' ? 'active' : ''}" type="button" data-action="trend-mode" data-mode="daily" aria-pressed="${mode === 'daily'}">每日</button>
+        </div>
+      </div>
+      ${chart}
+      ${hasData ? `<div class="trend-foot"><span>${esc(summary)}</span></div>` : ''}
+    </section>
+  `;
+}
+
 /* ============================================================
    账单页
    ============================================================ */
@@ -368,6 +516,8 @@ function ledgerHTML() {
         </div>
       </div>
     </section>
+
+    ${trendCardHTML()}
 
     <div class="chips" role="group" aria-label="按分类筛选">
       <button class="chip ${!filterActive ? 'active' : ''}" type="button" data-action="category-filter" data-category="all">全部</button>
@@ -415,63 +565,30 @@ function ledgerHTML() {
 
 function loanHTML() {
   const loan = D.getLoanSummary(state);
-  const included = loan.included || D.LOAN_DEFAULTS.included;
   const paidRows = loan.schedule
     .filter((row) => loan.payments[String(row.period)])
     .sort((a, b) => b.period - a.period);
-  const finalDate = loan.finalRow?.dueDate || loan.firstDueDate;
 
   return `
     ${topbarHTML({
       title: '还贷',
-      subtitle: '12万 · 3.05% · 36期',
-      right: `<span class="top-note">每月${loan.dueDay}日</span>`,
+      subtitle: `每月 ${loan.dueDay} 日`,
     })}
 
     ${loanNextHTML(loan)}
 
-    <section class="card loan-progress">
-      <div class="card-head">
-        <span class="eyebrow">还款进度</span>
-        <span class="progress-count">已还 ${loan.paidCount}/${loan.months} 期</span>
-      </div>
-      <div class="progress-track"><span style="width:${loan.progress}%"></span></div>
-      <div class="progress-rows">
-        <div><span>已还金额</span><b>${money(loan.paidTotal)}</b></div>
-        <div><span>剩余待还</span><b>${money(loan.remaining)}</b></div>
-      </div>
-    </section>
-
     <button class="card link-card" type="button" data-action="open-schedule">
       <span class="link-icon">${icon('calendar')}</span>
       <span class="link-main">
-        <b>全部 ${loan.months} 期还款计划</b>
-        <small>等额本息 · 查看每期本金和利息</small>
+        <b>全部还款日期</b>
+        <small>按年份查看每个月的 ${loan.dueDay} 日</small>
       </span>
       ${icon('chevron-right', 'link-arrow')}
     </button>
 
-    <details class="card info-card">
-      <summary>
-        <span>贷款信息</span>
-        ${icon('chevron-right', 'summary-arrow')}
-      </summary>
-      <div class="info-body">
-        <div class="info-row"><span>贷款本金</span><b>${money(loan.principal)}</b></div>
-        <div class="info-row"><span>预计总利息</span><b>${money(loan.totalInterest)}</b></div>
-        <div class="info-row"><span>计划总还款</span><b>${money(loan.totalRepayment)}</b></div>
-        <div class="info-row"><span>月供</span><b>${money(loan.monthlyPayment)}</b></div>
-        <div class="info-row"><span>年利率</span><b>${loan.annualRate}%</b></div>
-        <div class="info-row"><span>首期还款</span><b>${D.dateLabel(loan.firstDueDate, { year: true })}</b></div>
-        <div class="info-row"><span>末期还款</span><b>${D.dateLabel(finalDate, { year: true })}</b></div>
-        <div class="included-note">首年保险 ${money(included.insurance, 0)}（含全损险、三者、交强等）和上牌 ${money(included.registration, 0)} 已包含在贷款内，不重复计入用车开销。</div>
-      </div>
-    </details>
-
     <section class="section-block">
       <div class="section-head">
         <h2>打卡记录</h2>
-        <span class="section-count">${loan.paidCount} 期</span>
       </div>
       ${paidRows.length ? `
         <div class="card record-list paid-list">
@@ -479,13 +596,12 @@ function loanHTML() {
             const paid = loan.payments[String(row.period)];
             const tip = paid.note ? ` · ${esc(paid.note)}` : '';
             return `
-              <button class="record paid-row" type="button" data-action="edit-payment" data-period="${row.period}" aria-label="编辑第${row.period}期还贷记录">
+              <button class="record paid-row" type="button" data-action="edit-payment" data-period="${row.period}" aria-label="查看这次打卡记录">
                 <span class="record-icon paid-icon">${icon('check')}</span>
                 <span class="record-main">
-                  <span class="record-title">第 ${row.period} 期</span>
-                  <span class="record-meta">${D.dateLabel(paid.paidAt, { year: false })} 打卡${tip}</span>
+                  <span class="record-title">${D.dateLabel(row.dueDate, { year: true })}</span>
+                  <span class="record-meta">实际 ${D.dateLabel(paid.paidAt, { year: false })} 打卡${tip}</span>
                 </span>
-                <span class="record-amount">${money(paid.amount)}</span>
               </button>
             `;
           }).join('')}
@@ -506,21 +622,21 @@ function loanNextHTML(loan) {
     return `
       <section class="card next-card done">
         <div class="next-head"><span class="eyebrow">还贷</span><span class="next-hint">已完成</span></div>
-        <div class="done-line">${icon('check')}<span>36 期已全部还清</span></div>
+        <div class="done-line">${icon('check')}<span>全部还清了</span></div>
         <p class="next-note">不用再打卡了。</p>
       </section>
     `;
   }
-  const hint = D.dueHint(loan.next.dueDate);
-  const overdue = hint.startsWith('已逾期');
+  const diff = D.daysBetween(D.todayYMD(), loan.next.dueDate);
+  const overdue = diff < 0;
+  const hint = overdue ? '已逾期' : (diff === 0 ? '就是今天' : '未到日期');
   return `
     <section class="card next-card ${overdue ? 'overdue' : ''}">
       <div class="next-head">
-        <span class="eyebrow">下一期 · 第 ${loan.next.period} 期</span>
-        <span class="next-hint">${esc(hint)}</span>
+        <span class="eyebrow">下一期</span>
+        <span class="next-hint">${hint}</span>
       </div>
       <div class="next-date">${D.dateLabel(loan.next.dueDate, { weekday: true })}</div>
-      <div class="next-amount">${money(loan.next.payment)}</div>
       <button class="btn btn-primary btn-block" type="button" data-action="checkin" data-period="${loan.next.period}">
         ${icon('check')}打卡
       </button>
@@ -540,6 +656,8 @@ function meHTML() {
   const lastBackup = state.meta.lastBackupAt
     ? backupTimeLabel(state.meta.lastBackupAt)
     : '还没有备份过';
+  const aiConfig = S.loadAIConfig();
+  const hasAI = Boolean(aiConfig.key);
 
   return `
     ${topbarHTML({
@@ -588,6 +706,19 @@ function meHTML() {
       <p class="card-note">只统计你记下的用车开销。</p>
     </section>
 
+    <section class="card ai-card">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">AI 分析</p>
+          <h2 class="card-title">DeepSeek 花费建议</h2>
+        </div>
+        <span class="ai-state ${hasAI ? 'is-on' : ''}"><span class="ai-dot"></span>${hasAI ? '已设置' : '未设置'}</span>
+      </div>
+      <p class="ai-card-note">新增账单时自动分析这笔是否划算，并给出后续节省建议。${hasAI ? '' : '未设置 Key 时先用本地判断。'}</p>
+      <p class="ai-card-key">API Key 只保存在本机，不随备份导出。</p>
+      <button class="btn btn-soft ai-config-btn" type="button" data-action="open-ai-settings">${hasAI ? '更换 API Key' : '设置 DeepSeek API Key'}</button>
+    </section>
+
     <section class="card data-card">
       <div class="card-head">
         <div>
@@ -609,21 +740,6 @@ function meHTML() {
       <p class="data-note">上次备份：${esc(lastBackup)}</p>
       <p class="data-note">数据只保存在这台手机的浏览器里，不会上传。换手机前记得先导出。</p>
       <button class="danger-link" type="button" data-action="clear-data">${icon('trash')}清空全部数据</button>
-    </section>
-
-    <section class="card install-card">
-      <div class="card-head">
-        <div>
-          <p class="eyebrow">装进手机</p>
-          <h2 class="card-title">像 App 一样打开</h2>
-        </div>
-        <span class="install-phone">iPhone</span>
-      </div>
-      <ol class="install-steps">
-        <li><span>1</span><p>用 Safari 打开这个页面</p></li>
-        <li><span>2</span><p>点底部「分享」→「添加到主屏幕」</p></li>
-        <li><span>3</span><p>以后从桌面上的「我的老六」打开</p></li>
-      </ol>
     </section>
 
     <footer class="app-footer">
@@ -653,7 +769,7 @@ function openSheet(sheet) {
   if (ui.sheet) closeSheet();
   clearToast();
   ui.sheet = sheet;
-  sheetRoot.innerHTML = sheetHTML(sheet);
+  renderSheet();
   syncBodyLock();
   const dialog = sheetRoot.querySelector('.sheet');
   dialog?.focus({ preventScroll: true });
@@ -662,10 +778,26 @@ function openSheet(sheet) {
 
 function closeSheet() {
   if (!ui.sheet) return;
+  const closing = ui.sheet;
+  if (closing.abortController) {
+    try {
+      closing.abortController.abort();
+    } catch {
+      // ignore
+    }
+  }
   ui.sheet = null;
   revokeAllObjectUrls();
   sheetRoot.innerHTML = '';
   syncBodyLock();
+}
+
+function renderSheet() {
+  if (!ui.sheet) {
+    sheetRoot.innerHTML = '';
+    return;
+  }
+  sheetRoot.innerHTML = sheetHTML(ui.sheet);
 }
 
 function sheetShell({ id, title, subtitle, body, formId = '', footer = '', type = '' }) {
@@ -683,7 +815,7 @@ function sheetShell({ id, title, subtitle, body, formId = '', footer = '', type 
         <div class="sheet-body">${body}</div>
         <footer class="sheet-foot">${footer}</footer>
       </form>
-    ` : `<div class="sheet-body">${body}</div>`}
+    ` : `<div class="sheet-body">${body}</div>${footer ? `<footer class="sheet-foot">${footer}</footer>` : ''}`}
   `;
   return `
     <div class="sheet-layer" data-sheet-type="${type || id}">
@@ -701,6 +833,8 @@ function sheetHTML(sheet) {
   if (sheet.type === 'schedule') return scheduleSheetHTML(sheet);
   if (sheet.type === 'vehicle') return vehicleSheetHTML();
   if (sheet.type === 'odometer') return odometerSheetHTML();
+  if (sheet.type === 'ai') return aiSheetHTML(sheet);
+  if (sheet.type === 'ai-settings') return aiSettingsSheetHTML();
   return '';
 }
 
@@ -1070,7 +1204,11 @@ async function saveExpenseFromForm(form) {
   renderAll();
 
   const cat = D.categoryOf(category);
-  let message = `${sheet.editing ? '记录已更新' : '已记下'} · ${cat.label} ${money(amount)}`;
+  if (!sheet.editing) {
+    openAIAnalysisSheet(savedRecord);
+    return;
+  }
+  let message = `记录已更新 · ${cat.label} ${money(amount)}`;
   if (mileageUpdated) message += ` · 公里数 ${D.niceCount(mileage)} km`;
   if (failedCount > 0) message += ` · ${failedCount} 张截图没存上`;
   toast(message, failedCount > 0 ? 'warn' : 'ok', 3400);
@@ -1103,39 +1241,31 @@ function openPaymentSheet(period) {
 
 function paymentSheetHTML(sheet) {
   const { row, paid } = sheet;
-  const title = paid ? `第 ${row.period} 期还贷记录` : `第 ${row.period} 期还贷`;
-  const subtitle = paid ? '可以改实际金额和日期，也可以撤销打卡' : `应还日 ${D.dateLabel(row.dueDate, { year: true, weekday: true })}`;
+  const title = paid ? '打卡记录' : '还款打卡';
+  const subtitle = paid ? '可以修改打卡日期，也可以撤销这次打卡' : '记下实际支付日期';
   const today = D.todayYMD();
   const paidAt = paid?.paidAt || today;
-  const amountValue = paid ? String(paid.amount) : String(row.payment);
   const noteValue = paid?.note || '';
 
   const body = `
     <div class="payment-card">
       <div class="payment-card-top">
-        <span class="payment-label">第 ${row.period} 期 · 应还</span>
-        <span class="payment-status ${paid ? 'paid' : ''}">${paid ? '已打卡' : '待还'}</span>
+        <span class="payment-label">应还日</span>
+        <span class="payment-status ${paid ? 'paid' : ''}">${paid ? '已打卡' : '待打卡'}</span>
       </div>
-      <div class="payment-amount">${money(row.payment)}</div>
-      <p class="payment-detail">应还日 ${D.dateLabel(row.dueDate, { year: false, weekday: true })} · 其中利息 ${money(row.interest)}</p>
+      <div class="payment-date-big">${D.dateLabel(row.dueDate, { year: true, weekday: true })}</div>
     </div>
 
-    <div class="form-grid">
-      <label class="form-field" for="payment-date">
-        <span class="field-label">实际支付日期</span>
-        <input class="input" type="date" id="payment-date" name="paidAt" value="${paidAt}" max="${today}" />
-      </label>
-      <label class="form-field" for="payment-amount">
-        <span class="field-label">实际支付金额</span>
-        <input class="input" type="text" inputmode="decimal" id="payment-amount" name="amount" value="${esc(amountValue)}" maxlength="12" />
-      </label>
-    </div>
+    <label class="form-field" for="payment-date">
+      <span class="field-label">实际支付日期</span>
+      <input class="input" type="date" id="payment-date" name="paidAt" value="${paidAt}" max="${today}" />
+    </label>
 
     <label class="form-field" for="payment-note">
       <span class="field-label">备注 <small>选填</small></span>
-      <input class="input" type="text" id="payment-note" name="note" maxlength="60" placeholder="例如：提前还 / 银行当天扣款" value="${esc(noteValue)}" />
+      <input class="input" type="text" id="payment-note" name="note" maxlength="60" placeholder="例如：银行当天扣款" value="${esc(noteValue)}" />
     </label>
-    <p class="field-hint">${paid ? '撤销打卡会把这期恢复成待还。' : '打卡后会更新 36 期进度和还贷记录。'}</p>
+    <p class="field-hint">${paid ? '撤销打卡会把它恢复成待打卡。' : '打卡后会记下日期，下一次会顺延。'}</p>
   `;
 
   const footer = `
@@ -1164,25 +1294,21 @@ function savePaymentFromForm(form) {
   if (!row) return formError('找不到这一期，关掉再试一次');
 
   const paidAt = form.elements.paidAt?.value || '';
-  const amountRaw = String(form.elements.amount?.value || '').replace(/[,，\s]/g, '');
-  const amount = D.round2(Number(amountRaw));
   const note = String(form.elements.note?.value || '').trim();
   const today = D.todayYMD();
 
   if (!D.isValidYMD(paidAt)) return formError('选一下实际支付日期');
   if (paidAt > today) return formError('实际支付日期不能晚于今天');
-  if (!amountRaw) return formError('填一下实际支付金额');
-  if (!Number.isFinite(amount) || amount <= 0) return formError('支付金额要大于 0');
-  if (amount > 10000000) return formError('这个金额有点大，检查一下');
   if (note.length > 60) return formError('备注最多 60 个字');
 
+  const wasPaid = Boolean(state.loan.payments[String(sheet.period)]);
   const next = cloneState();
   const nowIso = new Date().toISOString();
   const previous = next.loan.payments[String(sheet.period)];
   next.loan.payments[String(sheet.period)] = {
     period: sheet.period,
     paidAt,
-    amount,
+    amount: previous?.amount || row.payment,
     note,
     createdAt: previous?.createdAt || nowIso,
     updatedAt: nowIso,
@@ -1194,8 +1320,9 @@ function savePaymentFromForm(form) {
   renderAll();
 
   const updated = D.getLoanSummary(state);
-  if (updated.allPaid) toast('36 期全部打卡完成，小粉彻底属于你啦 🎉', 'ok', 4200);
-  else toast(`第 ${sheet.period} 期已打卡，已还 ${updated.paidCount}/${updated.months} 期`, 'ok', 3200);
+  if (updated.allPaid) toast('已打卡，全部还清了', 'ok', 3600);
+  else if (wasPaid) toast('打卡记录已更新', 'ok', 3000);
+  else toast(`已打卡，下一次是 ${D.dateLabel(updated.next.dueDate, { year: true, weekday: true })}`, 'ok', 3200);
 }
 
 function askUndoPayment() {
@@ -1204,8 +1331,8 @@ function askUndoPayment() {
   const paid = sheet.paid;
   if (!paid) return;
   askConfirm({
-    title: `撤销第 ${sheet.period} 期打卡？`,
-    message: `这期 ${money(paid.amount)} 的还贷记录会移除，进度也会跟着变回未还。`,
+    title: '撤销这次打卡？',
+    message: '这次打卡会移除，恢复成待打卡。',
     confirmText: '撤销打卡',
     tone: 'danger',
     iconName: 'trash',
@@ -1219,7 +1346,7 @@ function askUndoPayment() {
       state = next;
       closeSheet();
       renderAll();
-      toast(`第 ${sheet.period} 期已恢复成待还`, 'ok');
+      toast('已恢复成待打卡', 'ok');
     },
   });
 }
@@ -1232,10 +1359,6 @@ function openScheduleSheet() {
 
 function scheduleSheetHTML() {
   const loan = D.getLoanSummary(state);
-  const paidCount = loan.paidCount;
-  const options = D.getStartMonthOptions(loan.firstDueDate);
-  const selectedMonth = D.monthKeyOf(loan.firstDueDate);
-  const hasPayments = paidCount > 0;
   const groups = new Map();
   for (const row of loan.schedule) {
     const year = row.dueDate.slice(0, 4);
@@ -1245,24 +1368,6 @@ function scheduleSheetHTML() {
   const today = D.todayYMD();
 
   const body = `
-    <div class="schedule-tools">
-      <label class="schedule-select" for="first-month">
-        <span class="field-label">首期还款月</span>
-        <select class="input input-compact" id="first-month" ${hasPayments ? 'disabled' : ''}>
-          ${options.map((option) => `<option value="${option.key}" ${option.key === selectedMonth ? 'selected' : ''}>${option.label}</option>`).join('')}
-        </select>
-      </label>
-      <p class="field-hint">${hasPayments
-        ? '已经有打卡记录啦，首期还款月会锁定，免得已还期数错位。'
-        : '默认从 2027 年 1 月开始，可以按合同调整；改完后面的日期会一起重排。'}</p>
-    </div>
-
-    <div class="schedule-summary">
-      <span>${loan.months} 期等额本息</span>
-      <span>月供 ${money(loan.monthlyPayment)}</span>
-      <span>总利息 ${money(loan.totalInterest)}</span>
-    </div>
-
     <div class="schedule-groups">
       ${[...groups.entries()].map(([year, rows]) => `
         <section class="schedule-group">
@@ -1273,25 +1378,21 @@ function scheduleSheetHTML() {
               const diff = D.daysBetween(today, row.dueDate);
               const isNext = loan.next?.period === row.period;
               let status = 'upcoming';
-              let label = '待还';
+              let label = '待打卡';
               if (paid) {
                 status = 'paid';
-                label = '已还';
+                label = '已打卡';
               } else if (isNext) {
                 status = diff < 0 ? 'overdue' : 'next';
                 label = diff < 0 ? '已逾期' : '下一期';
               }
               return `
                 <div class="schedule-row">
-                  <span class="schedule-index ${status}">${paid ? icon('check') : String(row.period).padStart(2, '0')}</span>
+                  <span class="schedule-check ${status}">${paid ? icon('check') : ''}</span>
                   <span class="schedule-main">
                     <b>${D.dateLabel(row.dueDate, { year: false, weekday: true })}</b>
-                    <small>第 ${row.period} 期 · 利息 ${money(row.interest)}</small>
                   </span>
-                  <span class="schedule-side">
-                    <b>${money(row.payment)}</b>
-                    <em class="schedule-status ${status}">${label}</em>
-                  </span>
+                  <em class="schedule-status ${status}">${label}</em>
                 </div>
               `;
             }).join('')}
@@ -1300,33 +1401,16 @@ function scheduleSheetHTML() {
       `).join('')}
     </div>
 
-    <p class="schedule-note">月供按等额本息公式计算，实际扣款以银行账单为准；首期还款月调整后，36 期日期会一起重排。</p>
+    <p class="schedule-note">从 ${D.dateLabel(loan.firstDueDate, { year: true })} 开始，每月 ${loan.dueDay} 日。卡片上只显示日期和状态。</p>
   `;
 
   return sheetShell({
     id: 'schedule',
-    title: '全部 36 期还款计划',
-    subtitle: '等额本息 · 每月 19 日',
+    title: '全部还款日期',
+    subtitle: `每月 ${loan.dueDay} 日`,
     body,
     type: 'schedule',
   });
-}
-
-function handleFirstMonthChange(select) {
-  if (!ui.sheet || ui.sheet.type !== 'schedule' || !select?.value) return;
-  const loan = D.getLoanSummary(state);
-  if (loan.paidCount > 0) return;
-  const next = cloneState();
-  next.loan.firstDueDate = D.startDateForMonth(select.value, 19);
-  if (!S.saveState(next)) {
-    toast('保存失败了，稍后再试', 'warn');
-    return;
-  }
-  state = next;
-  ui.sheet = { type: 'schedule' };
-  sheetRoot.innerHTML = scheduleSheetHTML();
-  renderAll();
-  toast(`首期还款月已改成 ${D.monthLabel(select.value)}，每月 19 日`, 'ok', 3000);
 }
 
 /* ---------- 车辆档案 / 公里数 ---------- */
@@ -1443,6 +1527,243 @@ function saveOdometerFromForm(form) {
   toast(`公里数已更新为 ${D.niceCount(odometer)} km`, 'ok');
 }
 
+/* ---------- AI 花费分析 ---------- */
+
+function maskKey(key) {
+  const value = String(key || '');
+  if (!value) return '';
+  return `•••• ${value.slice(-4)}`;
+}
+
+function openAISettingsSheet(options = {}) {
+  openSheet({ type: 'ai-settings', resumeRecordId: options.resumeRecordId || null });
+}
+
+function aiSettingsSheetHTML() {
+  const config = S.loadAIConfig();
+  const hasKey = Boolean(config.key);
+  const body = `
+    <div class="ai-config-status">
+      <span class="ai-dot ${hasKey ? 'is-on' : ''}"></span>
+      <div>
+        <b>${hasKey ? 'DeepSeek API Key 已保存' : '还没有保存 API Key'}</b>
+        <small>${hasKey ? maskKey(config.key) : '没有 Key 时会自动使用本地判断'}</small>
+      </div>
+    </div>
+    <label class="form-field" for="ai-key">
+      <span class="field-label">DeepSeek API Key</span>
+      <input class="input" type="password" id="ai-key" name="apiKey" value="" placeholder="${hasKey ? '输入新的 Key 可替换' : 'sk-...'}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
+    </label>
+    <p class="field-hint">Key 只保存在这台手机里，不会写进账本备份。分析时会把金额、类别、备注、里程和本月汇总发给 DeepSeek，不发送车牌或还贷信息。</p>
+    <p class="field-hint">模型 deepseek-chat · 接口 api.deepseek.com</p>
+  `;
+  const footer = `
+    <div class="sheet-actions">
+      ${hasKey ? `<button class="btn btn-soft btn-delete" type="button" data-action="remove-ai-key">${icon('trash')}<span>移除 Key</span></button>` : ''}
+      <button class="btn btn-primary" type="submit">${hasKey ? '保存新 Key' : '保存 Key'}</button>
+    </div>
+  `;
+  return sheetShell({
+    id: 'ai-settings',
+    title: 'DeepSeek 设置',
+    subtitle: '用于新增账单后的花费分析',
+    body,
+    formId: 'ai-settings-form',
+    footer,
+    type: 'ai-settings',
+  });
+}
+
+function saveAISettingsFromForm(form) {
+  const config = S.loadAIConfig();
+  let key = String(form.elements.apiKey?.value || '').trim();
+  if (/^Bearer\s+/i.test(key)) key = key.replace(/^Bearer\s+/i, '').trim();
+  if (!key) return formError(config.key ? '输入新的 Key，或者直接关闭设置' : '填入 DeepSeek API Key');
+  if (/\s/.test(key)) return formError('API Key 中间不应该有空格，再检查一下');
+  const saved = S.saveAIConfig({ key });
+  if (!saved) return formError('保存失败了，检查一下浏览器存储');
+  const resumeRecordId = ui.sheet?.resumeRecordId || null;
+  closeSheet();
+  renderAll();
+  const resumeRecord = resumeRecordId
+    ? state.expenses.find((item) => item.id === resumeRecordId)
+    : null;
+  if (resumeRecord) {
+    openAIAnalysisSheet(resumeRecord);
+  } else {
+    toast('DeepSeek 已设置，新增账单会自动分析', 'ok', 3400);
+  }
+}
+
+function askRemoveAIKey() {
+  askConfirm({
+    title: '移除 DeepSeek API Key？',
+    message: '移除后，新增账单会改用本地判断。Key 会从这台设备删除，账本记录不受影响。',
+    confirmText: '移除',
+    tone: 'danger',
+    iconName: 'trash',
+    onConfirm: async () => {
+      S.clearAIConfig();
+      closeSheet();
+      renderAll();
+      toast('已移除 API Key', 'ok', 2600);
+    },
+  });
+}
+
+function openAIAnalysisSheet(record) {
+  const config = S.loadAIConfig();
+  const context = AI.buildAIContext(record, state);
+  const hasKey = Boolean(config.key);
+  const sheet = {
+    type: 'ai',
+    record,
+    context,
+    status: hasKey ? 'loading' : 'done',
+    source: hasKey ? '' : 'local',
+    result: hasKey ? null : AI.localAnalysis(context),
+    noKey: !hasKey,
+    fallback: false,
+    errorMessage: '',
+    model: config.model || 'deepseek-chat',
+    abortController: null,
+    runId: 0,
+  };
+  openSheet(sheet);
+  if (hasKey) runAIAnalysis(sheet);
+}
+
+async function runAIAnalysis(sheet) {
+  if (!ui.sheet || ui.sheet !== sheet) return;
+  const config = S.loadAIConfig();
+  if (!config.key) {
+    sheet.status = 'done';
+    sheet.source = 'local';
+    sheet.result = AI.localAnalysis(sheet.context);
+    sheet.noKey = true;
+    sheet.fallback = false;
+    sheet.errorMessage = '';
+    if (ui.sheet === sheet) renderSheet();
+    return;
+  }
+
+  const runId = (sheet.runId || 0) + 1;
+  sheet.runId = runId;
+  if (sheet.abortController) sheet.abortController.abort();
+  const controller = new AbortController();
+  sheet.abortController = controller;
+  sheet.status = 'loading';
+  sheet.source = '';
+  sheet.result = null;
+  sheet.fallback = false;
+  sheet.noKey = false;
+  sheet.errorMessage = '';
+  sheet.model = config.model || 'deepseek-chat';
+  if (ui.sheet === sheet) renderSheet();
+
+  let timedOut = false;
+  const timeoutId = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, 30000);
+
+  try {
+    const result = await AI.analyzeWithDeepSeek({ config, context: sheet.context, signal: controller.signal });
+    if (ui.sheet !== sheet || sheet.runId !== runId) return;
+    sheet.status = 'done';
+    sheet.result = result;
+    sheet.source = 'deepseek';
+    sheet.fallback = false;
+    sheet.noKey = false;
+    sheet.model = result.model || config.model;
+    renderSheet();
+  } catch (error) {
+    if (ui.sheet !== sheet || sheet.runId !== runId) return;
+    if (error?.name === 'AbortError' && !timedOut) return;
+    sheet.status = 'done';
+    sheet.result = AI.localAnalysis(sheet.context);
+    sheet.source = 'local';
+    sheet.fallback = true;
+    sheet.noKey = false;
+    sheet.errorMessage = timedOut ? 'DeepSeek 响应超时' : AI.describeAIError(error);
+    renderSheet();
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}
+
+function aiSheetHTML(sheet) {
+  const record = sheet.record;
+  const cat = D.categoryOf(record.category);
+  const title = String(record.note || '').trim() || cat.label;
+  const loading = sheet.status === 'loading';
+  const subtitle = loading
+    ? 'DeepSeek 正在看这笔花费'
+    : (sheet.noKey ? '未配置 DeepSeek，本次为本地判断' : (sheet.fallback ? 'DeepSeek 暂时不可用，先用本地判断' : 'AI 建议仅供参考'));
+  const sourceLabel = sheet.source === 'deepseek'
+    ? `DeepSeek · ${sheet.model || 'deepseek-chat'}`
+    : '本地判断 · 未联网';
+
+  const recordSummary = `
+    <div class="ai-record">
+      <span class="record-icon">${icon(cat.icon)}</span>
+      <span class="record-main">
+        <span class="record-title">${esc(title)}</span>
+        <span class="record-meta">${esc(cat.label)} · ${D.dateLabel(record.date, { year: true })}</span>
+      </span>
+      <span class="record-amount">${money(record.amount)}</span>
+    </div>
+  `;
+
+  let content = '';
+  if (loading) {
+    content = `
+      <div class="ai-loading" aria-live="polite">
+        <span class="ai-loading-bar" aria-hidden="true"></span>
+        <p>正在分析这笔花费…</p>
+      </div>
+    `;
+  } else if (sheet.result) {
+    content = `
+      <div class="ai-result" aria-live="polite">
+        <div class="ai-result-top">
+          <span class="ai-source ${sheet.source === 'deepseek' ? 'is-ai' : ''}">${esc(sourceLabel)}</span>
+          ${sheet.result.verdict ? `<span class="ai-verdict">${esc(sheet.result.verdict)}</span>` : ''}
+        </div>
+        <h3 class="ai-result-title">${esc(sheet.result.title)}</h3>
+        <p class="ai-reason">${esc(sheet.result.reason)}</p>
+        <ul class="ai-suggestions">
+          ${(sheet.result.suggestions || []).map((item) => `<li>${esc(item)}</li>`).join('')}
+        </ul>
+        ${sheet.noKey ? '<p class="ai-fallback-note">还没有设置 DeepSeek API Key，这次先用本地判断。</p>' : ''}
+        ${sheet.fallback ? `<p class="ai-fallback-note">DeepSeek 暂时不可用${sheet.errorMessage ? `（${esc(sheet.errorMessage)}）` : ''}，先用本地判断。</p>` : ''}
+        ${sheet.fallback ? `<button class="ai-inline-link" type="button" data-action="open-ai-settings">检查 DeepSeek 设置</button>` : ''}
+        <p class="ai-disclaimer">只针对这笔记录给建议，仅供参考。</p>
+      </div>
+    `;
+  }
+
+  let footer = '';
+  if (!loading) {
+    footer = `
+      <div class="sheet-actions">
+        ${sheet.noKey ? `<button class="btn btn-soft" type="button" data-action="open-ai-settings">设置 DeepSeek</button>` : ''}
+        ${sheet.fallback ? `<button class="btn btn-soft" type="button" data-action="retry-ai">重试</button>` : ''}
+        <button class="btn btn-primary" type="button" data-action="close-sheet">知道了</button>
+      </div>
+    `;
+  }
+
+  return sheetShell({
+    id: 'ai',
+    title: '花费分析',
+    subtitle,
+    body: recordSummary + content,
+    footer,
+    type: 'ai',
+  });
+}
+
 /* ---------- 确认弹层 ---------- */
 
 function askConfirm(config) {
@@ -1551,7 +1872,7 @@ function askDeleteExpense() {
 function askClearData() {
   askConfirm({
     title: '清空全部数据？',
-    message: '还贷打卡、所有用车记录和截图都会被删除，<b>不能恢复</b>。建议先导出一份备份。',
+    message: '还贷打卡、所有用车记录、截图和 AI 设置都会被删除，<b>不能恢复</b>。建议先导出一份备份。',
     confirmText: '确认清空',
     tone: 'danger',
     iconName: 'trash',
@@ -1561,6 +1882,7 @@ function askClearData() {
       ui.tab = 'home';
       ui.ledgerMonth = D.currentMonthKey();
       ui.ledgerCategory = 'all';
+      ui.trendMode = 'monthly';
       renderAll();
       window.scrollTo({ top: 0, behavior: 'auto' });
       toast('已清空，账本恢复空白', 'ok', 3000);
@@ -1697,6 +2019,17 @@ function handleAction(el) {
     case 'open-schedule':
       openScheduleSheet();
       return true;
+    case 'open-ai-settings': {
+      const resumeRecordId = ui.sheet?.type === 'ai' ? ui.sheet.record.id : null;
+      openAISettingsSheet({ resumeRecordId });
+      return true;
+    }
+    case 'retry-ai':
+      if (ui.sheet?.type === 'ai') runAIAnalysis(ui.sheet);
+      return true;
+    case 'remove-ai-key':
+      askRemoveAIKey();
+      return true;
     case 'edit-vehicle':
       openVehicleSheet();
       return true;
@@ -1717,6 +2050,10 @@ function handleAction(el) {
       return true;
     case 'remove-attachment':
       removeAttachment(el.dataset.attachmentId);
+      return true;
+    case 'trend-mode':
+      ui.trendMode = el.dataset.mode === 'daily' ? 'daily' : 'monthly';
+      renderView();
       return true;
     case 'category-filter':
       ui.ledgerCategory = el.dataset.category || 'all';
@@ -1744,6 +2081,7 @@ function handleAction(el) {
       ui.tab = 'ledger';
       ui.ledgerMonth = D.currentMonthKey();
       ui.ledgerCategory = 'all';
+      ui.trendMode = 'monthly';
       renderAll();
       window.scrollTo({ top: 0, behavior: 'auto' });
       return true;
@@ -1751,6 +2089,7 @@ function handleAction(el) {
       ui.tab = 'ledger';
       ui.ledgerMonth = D.currentMonthKey();
       ui.ledgerCategory = 'all';
+      ui.trendMode = 'monthly';
       renderAll();
       window.scrollTo({ top: 0, behavior: 'auto' });
       return true;
@@ -1783,6 +2122,9 @@ function handleDocumentSubmit(event) {
   } else if (form.id === 'odometer-form') {
     event.preventDefault();
     saveOdometerFromForm(form);
+  } else if (form.id === 'ai-settings-form') {
+    event.preventDefault();
+    saveAISettingsFromForm(form);
   }
 }
 
@@ -1791,8 +2133,6 @@ function handleDocumentChange(event) {
   if (!(target instanceof HTMLElement)) return;
   if (target.id === 'expense-photos') {
     handleExpensePhotos(target);
-  } else if (target.id === 'first-month') {
-    handleFirstMonthChange(target);
   }
 }
 

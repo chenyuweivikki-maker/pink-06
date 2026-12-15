@@ -9,6 +9,8 @@ import {
   todayYMD,
 } from './data.js';
 
+const AI_CONFIG_KEY = 'pink06.ai.v1';
+const DEFAULT_AI_CONFIG = { key: '', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat' };
 const DB_NAME = 'pink06-media';
 const DB_STORE = 'files';
 const DB_VERSION = 1;
@@ -42,6 +44,49 @@ export function saveState(state) {
   } catch (error) {
     console.error('保存本地数据失败', error);
     return false;
+  }
+}
+
+/* AI 配置单独存放，避免进入账本备份。 */
+export function loadAIConfig() {
+  try {
+    const raw = localStorage.getItem(AI_CONFIG_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return {
+      ...DEFAULT_AI_CONFIG,
+      ...(parsed && typeof parsed === 'object' ? parsed : {}),
+      key: String(parsed?.key || '').trim(),
+      baseUrl: String(parsed?.baseUrl || DEFAULT_AI_CONFIG.baseUrl).replace(/\/+$/, ''),
+      model: String(parsed?.model || DEFAULT_AI_CONFIG.model),
+    };
+  } catch (error) {
+    console.warn('读取 AI 配置失败', error);
+    return { ...DEFAULT_AI_CONFIG };
+  }
+}
+
+export function saveAIConfig(config) {
+  try {
+    const current = loadAIConfig();
+    const next = {
+      ...current,
+      key: String(config?.key || '').trim(),
+      baseUrl: String(config?.baseUrl || current.baseUrl).replace(/\/+$/, ''),
+      model: String(config?.model || current.model),
+    };
+    localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(next));
+    return next;
+  } catch (error) {
+    console.error('保存 AI 配置失败', error);
+    return null;
+  }
+}
+
+export function clearAIConfig() {
+  try {
+    localStorage.removeItem(AI_CONFIG_KEY);
+  } catch (error) {
+    console.warn('移除 AI 配置失败', error);
   }
 }
 
@@ -317,6 +362,7 @@ export async function readPickedFile(file) {
 export async function clearEverything() {
   try {
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(AI_CONFIG_KEY);
   } catch (error) {
     console.warn('清空本地记录失败', error);
   }

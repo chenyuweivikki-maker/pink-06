@@ -2,7 +2,7 @@
   "id": "https://chenyuweivikki-maker.github.io/pink-06/",
   "name": "我的老六 · 领克06 Ultra 用车账本",
   "short_name": "我的老六",
-  "description": "我的老六：小粉的专属用车账本。记下每一笔用车开销，还贷单独在还贷页打卡。",
+  "description": "我的老六：小粉的专属用车账本。记下用车开销、看花费趋势，还用 DeepSeek 分析这笔花得值不值。",
   "lang": "zh-CN",
   "dir": "ltr",
   "start_url": "./",
