@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#FFF4F8" />
+  <meta name="color-scheme" content="light" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="粉领06" />
+  <meta name="format-detection" content="telephone=no" />
+  <title>粉领 06 · 领克06 Ultra 用车账本</title>
+  <meta name="description" content="小粉的专属用车账本：还贷打卡、每一笔用车开销、里程和总成本，全都清清楚楚。" />
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-startup-image"
+        media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3)"
+        href="./assets/splash-1290x2796.png" />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <div class="scene" aria-hidden="true">
+    <span class="blob blob-a"></span>
+    <span class="blob blob-b"></span>
+    <span class="blob blob-c"></span>
+    <span class="sparkle sparkle-a">✦</span>
+    <span class="sparkle sparkle-b">✧</span>
+    <span class="sparkle sparkle-c">✦</span>
+  </div>
+
+  <svg class="svg-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-home" viewBox="0 0 24 24">
+      <path d="M3.5 10.7 12 3.5l8.5 7.2" />
+      <path d="M5.5 9.5V20a1 1 0 0 0 1 1H10v-6h4v6h3.5a1 1 0 0 0 1-1V9.5" />
+    </symbol>
+    <symbol id="i-book" viewBox="0 0 24 24">
+      <path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v18H6.5A1.5 1.5 0 0 1 5 19.5z" />
+      <path d="M5 17.5A1.5 1.5 0 0 1 6.5 16H19" />
+      <path d="M9 7.5h6M9 11h4" />
+    </symbol>
+    <symbol id="i-card" viewBox="0 0 24 24">
+      <rect x="3" y="5.5" width="18" height="13" rx="3.2" />
+      <path d="M3 9.5h18M7 15h4" />
+    </symbol>
+    <symbol id="i-car" viewBox="0 0 24 24">
+      <path d="M4.2 16v-3.2l1.9-4.6A2 2 0 0 1 8 7h8a2 2 0 0 1 1.9 1.2l1.9 4.6V16" />
+      <path d="M3 13.4h18v2.9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />
+      <path d="M5.2 12.9h2M16.8 12.9h2" />
+      <circle cx="7.2" cy="18" r="1.6" />
+      <circle cx="16.8" cy="18" r="1.6" />
+    </symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24">
+      <path d="M12 5v14M5 12h14" />
+    </symbol>
+    <symbol id="i-close" viewBox="0 0 24 24">
+      <path d="M6 6l12 12M18 6 6 18" />
+    </symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24">
+      <rect x="3.5" y="5" width="17" height="15.5" rx="3" />
+      <path d="M7.5 3v4M16.5 3v4M3.5 9.5h17" />
+    </symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24">
+      <path d="m9 5.5 6.5 6.5L9 18.5" />
+    </symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24">
+      <path d="M15 5.5 8.5 12 15 18.5" />
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <path d="m5 12.5 4.5 4.5L19 6.8" />
+    </symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24">
+      <path d="M12 16V4M7.5 8.5 12 4l4.5 4.5M4 20h16" />
+    </symbol>
+    <symbol id="i-download" viewBox="0 0 24 24">
+      <path d="M12 4v12M7.5 11.5 12 16l4.5-4.5M4 20h16" />
+    </symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24">
+      <path d="M4 8.5h3l1.3-2.3h7.4L17 8.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1z" />
+      <circle cx="12" cy="13.4" r="3.2" />
+    </symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24">
+      <path d="m4 20 4.2-1 10.4-10.4a2.3 2.3 0 0 0-3.2-3.2L5 15.8z" />
+      <path d="m13.8 6.8 3.4 3.4" />
+    </symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24">
+      <path d="M4.5 7h15M9.5 7V4.8h5V7M7 7l.8 13h8.4L17 7" />
+      <path d="M10 11v5M14 11v5" />
+    </symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24">
+      <path d="M12 3 19 6v5.4c0 4.5-2.8 7.8-7 9.6-4.2-1.8-7-5.1-7-9.6V6z" />
+      <path d="m8.7 12 2.2 2.2 4.4-4.5" />
+    </symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24">
+      <path d="M12 2.8c.6 4.9 2.9 7.2 7.8 7.8-4.9.6-7.2 2.9-7.8 7.8-.6-4.9-2.9-7.2-7.8-7.8 4.9-.6 7.2-2.9 7.8-7.8z" />
+    </symbol>
+    <symbol id="i-info" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 10.8V17M12 7.2h.01" />
+    </symbol>
+    <symbol id="i-road" viewBox="0 0 24 24">
+      <path d="M7 3 4.5 21M17 3l2.5 18M12 4v3M12 10.5v3M12 17v3" />
+    </symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24">
+      <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6.5A2.5 2.5 0 0 1 4 17.5z" />
+      <path d="M4 8h14.5M15.5 12.5H21v4h-5.5a2 2 0 0 1 0-4z" />
+    </symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24">
+      <path d="M12 20s-7.5-4.4-7.5-9.7A4.2 4.2 0 0 1 12 7.1a4.2 4.2 0 0 1 7.5 3.2C19.5 15.6 12 20 12 20z" />
+    </symbol>
+    <symbol id="i-user" viewBox="0 0 24 24">
+      <circle cx="12" cy="8.2" r="3.7" />
+      <path d="M4.8 20.3c.9-3.6 3.7-5.5 7.2-5.5s6.3 1.9 7.2 5.5" />
+    </symbol>
+    <symbol id="i-image" viewBox="0 0 24 24">
+      <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
+      <circle cx="8.5" cy="9.5" r="1.4" />
+      <path d="m5 17 4.5-4.3 3.2 3 2.6-2.3 3.7 3.6" />
+    </symbol>
+  </svg>
+
+  <div id="app" class="app">
+    <main id="view" class="view" aria-live="polite"></main>
+  </div>
+
+  <nav class="tabbar" id="tabbar" aria-label="主导航">
+    <button class="tab-btn" type="button" data-tab="home" aria-label="首页">
+      <svg aria-hidden="true"><use href="#i-home"></use></svg>
+      <span>首页</span>
+    </button>
+    <button class="tab-btn" type="button" data-tab="ledger" aria-label="账单">
+      <svg aria-hidden="true"><use href="#i-book"></use></svg>
+      <span>账单</span>
+    </button>
+    <div class="tab-center" aria-hidden="true"></div>
+    <button class="tab-btn" type="button" data-tab="loan" aria-label="还贷">
+      <svg aria-hidden="true"><use href="#i-card"></use></svg>
+      <span>还贷</span>
+    </button>
+    <button class="tab-btn" type="button" data-tab="me" aria-label="我的">
+      <svg aria-hidden="true"><use href="#i-user"></use></svg>
+      <span>我的</span>
+    </button>
+    <button class="plus-btn" type="button" data-action="add-expense" aria-label="记一笔">
+      <svg aria-hidden="true"><use href="#i-plus"></use></svg>
+    </button>
+  </nav>
+
+  <div id="overlay-root"></div>
+  <div id="toast-root" class="toast-root" aria-live="assertive"></div>
+
+  <noscript>
+    <div class="noscript">需要开启 JavaScript 才能使用粉领 06 的账本哦。</div>
+  </noscript>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
