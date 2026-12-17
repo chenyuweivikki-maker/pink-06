@@ -215,7 +215,7 @@ export async function compressImage(file, maxSide = 1400, quality = 0.8) {
       blob,
       width: targetWidth,
       height: targetHeight,
-      name: String(file.name || '领克 App 截图').replace(/\.[^.]+$/, '') + '.jpg',
+      name: String(file.name || '照片').replace(/\.[^.]+$/, '') + '.jpg',
     };
   } finally {
     URL.revokeObjectURL(objectURL);
@@ -326,7 +326,7 @@ export async function restoreFiles(files) {
       const blob = dataURLToBlob(item.data);
       await putFile({
         id: String(item.id),
-        name: String(item.name || '领克 App 截图'),
+        name: String(item.name || '照片'),
         type: item.type || blob.type || 'image/jpeg',
         size: blob.size,
         blob,

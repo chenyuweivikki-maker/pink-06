@@ -1,7 +1,7 @@
 /* 我的老六 · 数据与计算（不依赖任何外部库） */
 
 export const APP_NAME = '我的老六';
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.2.0';
 export const STORAGE_KEY = 'pink06.state.v1';
 
 export const LOAN_DEFAULTS = Object.freeze({
@@ -27,7 +27,6 @@ export const CATEGORIES = Object.freeze([
 ]);
 
 export const CATEGORY_MAP = Object.fromEntries(CATEGORIES.map((item) => [item.id, item]));
-export const PAYMENT_SOURCES = Object.freeze({ manual: '随手记', lynk: '领克 App' });
 
 /* ---------- 基础工具 ---------- */
 
@@ -463,7 +462,7 @@ function sanitizeAttachment(raw) {
   if (!id) return null;
   return {
     id,
-    name: String(raw.name || '领克 App 截图').slice(0, 80),
+    name: String(raw.name || '照片').slice(0, 80),
     type: String(raw.type || 'image/jpeg'),
     size: Math.max(0, sanitizeNumber(raw.size, 0)),
   };

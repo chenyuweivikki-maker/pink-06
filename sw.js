@@ -1,6 +1,6 @@
 /* 我的老六 · 离线壳 */
 const CACHE_PREFIX = 'laolao06-shell-';
-const CACHE_NAME = `${CACHE_PREFIX}v4`;
+const CACHE_NAME = `${CACHE_PREFIX}v5`;
 /* 只清理本应用以前版本的缓存，不碰同一 GitHub Pages 域名下其他 App 的缓存。 */
 const LEGACY_CACHE_PREFIXES = ['pink06-shell-'];
 const SCOPE = self.registration.scope;

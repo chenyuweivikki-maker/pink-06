@@ -228,9 +228,6 @@ function topbarHTML({ title, subtitle, right = '', brandTag = 'h1' }) {
   `;
 }
 
-function topAction({ label, action, iconName, attrs = '' }) {
-  return `<button class="top-action" type="button" data-action="${action}" ${attrs}>${icon(iconName)}<span>${esc(label)}</span></button>`;
-}
 
 function datePill() {
   const now = new Date();
@@ -280,9 +277,6 @@ function homeHTML() {
       <button class="quick-btn primary" type="button" data-action="add-expense">
         ${icon('plus')}<span>记一笔</span>
       </button>
-      <button class="quick-btn" type="button" data-action="add-lynk">
-        ${icon('camera')}<span>领克抄录</span>
-      </button>
     </div>
 
     <section class="card odometer-card">
@@ -315,7 +309,6 @@ function recordRowHTML(record) {
   const title = note || cat.label;
   const metaParts = [];
   if (note) metaParts.push(cat.label);
-  metaParts.push(D.PAYMENT_SOURCES[record.source] || D.PAYMENT_SOURCES.manual);
   if (record.mileage != null) metaParts.push(`${D.niceCount(record.mileage)} km`);
   const attachments = record.attachments?.length || 0;
   return `
@@ -495,7 +488,6 @@ function ledgerHTML() {
     ${topbarHTML({
       title: '账单',
       subtitle: '按月看看',
-      right: topAction({ label: '领克抄录', action: 'add-lynk', iconName: 'camera' }),
     })}
 
     <div class="month-switcher">
@@ -549,10 +541,10 @@ function ledgerHTML() {
       <div class="card empty-state">
         <span class="empty-icon">${icon('book')}</span>
         <h3>${filterActive ? '这个分类还没有记录' : (hasAnyRecords ? '这个月还没有记录' : '账本还是空的')}</h3>
-        <p>${filterActive ? '换个分类看看，或者记下这一笔。' : (hasAnyRecords ? '可以看看其他月份，或者从领克 App 抄一笔过来。' : '装饰、工具、油费、停车费……从第一笔开始。')}</p>
+        <p>${filterActive ? '换个分类看看，或者记下这一笔。' : (hasAnyRecords ? '可以看看其他月份，或者记下这一笔。' : '装饰、工具、油费、停车费……从第一笔开始。')}</p>
         <div class="empty-actions">
           ${filterActive ? `<button class="btn btn-soft" type="button" data-action="category-filter" data-category="all">看看全部</button>` : ''}
-          <button class="btn btn-primary" type="button" data-action="add-lynk">${icon('camera')}领克抄录</button>
+          <button class="btn btn-primary" type="button" data-action="add-expense">${icon('plus')}记一笔</button>
         </div>
       </div>
     `}
@@ -565,9 +557,6 @@ function ledgerHTML() {
 
 function loanHTML() {
   const loan = D.getLoanSummary(state);
-  const paidRows = loan.schedule
-    .filter((row) => loan.payments[String(row.period)])
-    .sort((a, b) => b.period - a.period);
 
   return `
     ${topbarHTML({
@@ -577,42 +566,12 @@ function loanHTML() {
 
     ${loanNextHTML(loan)}
 
-    <button class="card link-card" type="button" data-action="open-schedule">
-      <span class="link-icon">${icon('calendar')}</span>
-      <span class="link-main">
-        <b>全部还款日期</b>
-        <small>按年份查看每个月的 ${loan.dueDay} 日</small>
-      </span>
-      ${icon('chevron-right', 'link-arrow')}
-    </button>
-
-    <section class="section-block">
+    <section class="section-block loan-dates-block">
       <div class="section-head">
-        <h2>打卡记录</h2>
+        <h2>还款日期</h2>
       </div>
-      ${paidRows.length ? `
-        <div class="card record-list paid-list">
-          ${paidRows.map((row) => {
-            const paid = loan.payments[String(row.period)];
-            const tip = paid.note ? ` · ${esc(paid.note)}` : '';
-            return `
-              <button class="record paid-row" type="button" data-action="edit-payment" data-period="${row.period}" aria-label="查看这次打卡记录">
-                <span class="record-icon paid-icon">${icon('check')}</span>
-                <span class="record-main">
-                  <span class="record-title">${D.dateLabel(row.dueDate, { year: true })}</span>
-                  <span class="record-meta">实际 ${D.dateLabel(paid.paidAt, { year: false })} 打卡${tip}</span>
-                </span>
-              </button>
-            `;
-          }).join('')}
-        </div>
-      ` : `
-        <div class="card empty-state compact">
-          <span class="empty-icon">${icon('calendar')}</span>
-          <h3>还没有打卡记录</h3>
-          <p>${loan.next ? `下一期是 ${D.dateLabel(loan.next.dueDate, { year: true, weekday: true })}。` : '每一期还贷都会在这里留下记录。'}</p>
-        </div>
-      `}
+      ${loanDatesHTML(loan)}
+      <p class="schedule-note">从 ${D.dateLabel(loan.firstDueDate, { year: true })} 开始，每月 ${loan.dueDay} 日。点已打卡的日期可以改日期或撤销。</p>
     </section>
   `;
 }
@@ -629,7 +588,7 @@ function loanNextHTML(loan) {
   }
   const diff = D.daysBetween(D.todayYMD(), loan.next.dueDate);
   const overdue = diff < 0;
-  const hint = overdue ? '已逾期' : (diff === 0 ? '就是今天' : '未到日期');
+  const hint = overdue ? '已逾期' : (diff === 0 ? '就是今天' : '还没到');
   return `
     <section class="card next-card ${overdue ? 'overdue' : ''}">
       <div class="next-head">
@@ -641,6 +600,64 @@ function loanNextHTML(loan) {
         ${icon('check')}打卡
       </button>
     </section>
+  `;
+}
+
+function loanDatesHTML(loan) {
+  const groups = new Map();
+  for (const row of loan.schedule) {
+    const year = row.dueDate.slice(0, 4);
+    if (!groups.has(year)) groups.set(year, []);
+    groups.get(year).push(row);
+  }
+  const today = D.todayYMD();
+
+  return `
+    <div class="schedule-groups">
+      ${[...groups.entries()].map(([year, rows]) => `
+        <section class="schedule-group">
+          <h3 class="schedule-year">${year} 年</h3>
+          <div class="card schedule-list">
+            ${rows.map((row) => {
+              const paid = loan.payments[String(row.period)];
+              const diff = D.daysBetween(today, row.dueDate);
+              const isNext = loan.next?.period === row.period;
+              let status = 'upcoming';
+              let label = '待打卡';
+              if (paid) {
+                status = 'paid';
+                label = '已打卡';
+              } else if (isNext) {
+                status = diff < 0 ? 'overdue' : 'next';
+                label = diff < 0 ? '已逾期' : '下一期';
+              }
+              if (paid) {
+                const tip = paid.note ? ` · ${esc(paid.note)}` : '';
+                return `
+                  <button class="schedule-row schedule-row-button" type="button" data-action="edit-payment" data-period="${row.period}" aria-label="查看这次打卡记录">
+                    <span class="schedule-check paid">${icon('check')}</span>
+                    <span class="schedule-main">
+                      <b>${D.dateLabel(row.dueDate, { year: false, weekday: true })}</b>
+                      <small>实际 ${D.dateLabel(paid.paidAt, { year: false })} 打卡${tip}</small>
+                    </span>
+                    <em class="schedule-status paid">${label}</em>
+                  </button>
+                `;
+              }
+              return `
+                <div class="schedule-row">
+                  <span class="schedule-check ${status}"></span>
+                  <span class="schedule-main">
+                    <b>${D.dateLabel(row.dueDate, { year: false, weekday: true })}</b>
+                  </span>
+                  <em class="schedule-status ${status}">${label}</em>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </section>
+      `).join('')}
+    </div>
   `;
 }
 
@@ -729,7 +746,7 @@ function meHTML() {
       </div>
       <button class="data-row" type="button" data-action="export">
         <span class="data-icon">${icon('download')}</span>
-        <span class="data-copy"><b>导出备份</b><small>记录和截图会一起打包下载</small></span>
+        <span class="data-copy"><b>导出备份</b><small>记录和照片会一起打包下载</small></span>
         ${icon('chevron-right', 'data-arrow')}
       </button>
       <button class="data-row" type="button" data-action="import">
@@ -830,7 +847,6 @@ function sheetShell({ id, title, subtitle, body, formId = '', footer = '', type 
 function sheetHTML(sheet) {
   if (sheet.type === 'expense') return expenseSheetHTML(sheet);
   if (sheet.type === 'payment') return paymentSheetHTML(sheet);
-  if (sheet.type === 'schedule') return scheduleSheetHTML(sheet);
   if (sheet.type === 'vehicle') return vehicleSheetHTML();
   if (sheet.type === 'odometer') return odometerSheetHTML();
   if (sheet.type === 'ai') return aiSheetHTML(sheet);
@@ -838,7 +854,7 @@ function sheetHTML(sheet) {
   return '';
 }
 
-/* ---------- 记一笔 / 领克抄录 ---------- */
+/* ---------- 记一笔 ---------- */
 
 function openExpenseSheet(record = null, options = {}) {
   const editing = Boolean(record);
@@ -861,28 +877,17 @@ function openExpenseSheet(record = null, options = {}) {
 function expenseSheetHTML(sheet) {
   const record = sheet.record;
   const editing = sheet.editing;
-  const title = editing ? '编辑记录' : (sheet.source === 'lynk' ? '领克 App 抄录' : '记一笔');
+  const title = editing ? '编辑记录' : '记一笔';
   const subtitle = editing
     ? '改完点保存，原记录会更新'
-    : (sheet.source === 'lynk' ? '截图传上来，数字照着领克 App 填' : '花了多少，记下来就不糊涂');
+    : '花了多少，记下来就不糊涂';
   const amountValue = record ? String(record.amount) : '';
   const dateValue = record?.date || D.todayYMD();
   const mileageValue = record?.mileage != null ? String(record.mileage) : '';
   const noteValue = record?.note || '';
   const today = D.todayYMD();
 
-  const sourceBanner = sheet.source === 'lynk' ? `
-    <div class="source-banner">
-      <span class="source-icon">${icon('image')}</span>
-      <div>
-        <b>从领克 App 抄过来</b>
-        <p>先上传截图，再把金额和日期填进去。</p>
-      </div>
-    </div>
-  ` : '';
-
   const body = `
-    ${sourceBanner}
     <label class="form-field amount-field" for="expense-amount">
       <span class="field-label">金额</span>
       <span class="amount-input-wrap">
@@ -921,15 +926,15 @@ function expenseSheetHTML(sheet) {
     </label>
 
     <div class="form-field upload-field">
-      <span class="field-label">领克 App 截图 <small>选填</small></span>
+      <span class="field-label">照片凭证 <small>选填</small></span>
       <label class="upload-drop" for="expense-photos">
         ${icon('camera')}
-        <span class="upload-copy"><b>上传截图或照片</b><small>对着截图填数字，最多 ${MAX_ATTACHMENTS} 张</small></span>
+        <span class="upload-copy"><b>上传照片或凭证</b><small>加油小票、停车单都可以，最多 ${MAX_ATTACHMENTS} 张</small></span>
         ${icon('chevron-right', 'upload-arrow')}
         <input class="sr-only" id="expense-photos" type="file" accept="image/*" multiple />
       </label>
       <div class="thumbs" id="expense-thumbs">${thumbsHTML(sheet)}</div>
-      <p class="field-hint">截图只存在这台手机里，导出备份时会一起打包。</p>
+      <p class="field-hint">照片只存在这台手机里，导出备份时会一起打包。</p>
     </div>
   `;
 
@@ -965,7 +970,7 @@ function thumbsHTML(sheet) {
     items.push(`
       <span class="thumb ${attachment.missing ? 'is-missing' : ''}">
         ${media}
-        <button class="thumb-remove" type="button" data-action="remove-attachment" data-attachment-id="${esc(attachment.id)}" aria-label="移除这张截图">${icon('close')}</button>
+        <button class="thumb-remove" type="button" data-action="remove-attachment" data-attachment-id="${esc(attachment.id)}" aria-label="移除这张照片">${icon('close')}</button>
       </span>
     `);
   }
@@ -1013,11 +1018,11 @@ async function handleExpensePhotos(input) {
 
   const available = Math.max(0, MAX_ATTACHMENTS - sheet.attachments.length - sheet.pendingUploads);
   if (available === 0) {
-    toast(`一笔最多放 ${MAX_ATTACHMENTS} 张截图`, 'warn');
+    toast(`一笔最多放 ${MAX_ATTACHMENTS} 张照片`, 'warn');
     return;
   }
   const accepted = files.slice(0, available);
-  if (files.length > accepted.length) toast(`一笔最多放 ${MAX_ATTACHMENTS} 张截图，多出来的先不传`, 'warn');
+  if (files.length > accepted.length) toast(`一笔最多放 ${MAX_ATTACHMENTS} 张照片，多出来的先不传`, 'warn');
 
   sheet.pendingUploads += accepted.length;
   renderExpenseThumbs();
@@ -1081,7 +1086,7 @@ async function saveExpenseFromForm(form) {
   const sheet = ui.sheet;
   if (!sheet || sheet.type !== 'expense') return;
   if (sheet.pendingUploads > 0) {
-    toast('截图还在处理，稍等一下下', 'warn');
+    toast('照片还在处理，稍等一下下', 'warn');
     return;
   }
 
@@ -1210,7 +1215,7 @@ async function saveExpenseFromForm(form) {
   }
   let message = `记录已更新 · ${cat.label} ${money(amount)}`;
   if (mileageUpdated) message += ` · 公里数 ${D.niceCount(mileage)} km`;
-  if (failedCount > 0) message += ` · ${failedCount} 张截图没存上`;
+  if (failedCount > 0) message += ` · ${failedCount} 张照片没存上`;
   toast(message, failedCount > 0 ? 'warn' : 'ok', 3400);
 }
 
@@ -1352,66 +1357,6 @@ function askUndoPayment() {
 }
 
 /* ---------- 还款计划 ---------- */
-
-function openScheduleSheet() {
-  openSheet({ type: 'schedule' });
-}
-
-function scheduleSheetHTML() {
-  const loan = D.getLoanSummary(state);
-  const groups = new Map();
-  for (const row of loan.schedule) {
-    const year = row.dueDate.slice(0, 4);
-    if (!groups.has(year)) groups.set(year, []);
-    groups.get(year).push(row);
-  }
-  const today = D.todayYMD();
-
-  const body = `
-    <div class="schedule-groups">
-      ${[...groups.entries()].map(([year, rows]) => `
-        <section class="schedule-group">
-          <h3 class="schedule-year">${year} 年</h3>
-          <div class="card schedule-list">
-            ${rows.map((row) => {
-              const paid = loan.payments[String(row.period)];
-              const diff = D.daysBetween(today, row.dueDate);
-              const isNext = loan.next?.period === row.period;
-              let status = 'upcoming';
-              let label = '待打卡';
-              if (paid) {
-                status = 'paid';
-                label = '已打卡';
-              } else if (isNext) {
-                status = diff < 0 ? 'overdue' : 'next';
-                label = diff < 0 ? '已逾期' : '下一期';
-              }
-              return `
-                <div class="schedule-row">
-                  <span class="schedule-check ${status}">${paid ? icon('check') : ''}</span>
-                  <span class="schedule-main">
-                    <b>${D.dateLabel(row.dueDate, { year: false, weekday: true })}</b>
-                  </span>
-                  <em class="schedule-status ${status}">${label}</em>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        </section>
-      `).join('')}
-    </div>
-
-    <p class="schedule-note">从 ${D.dateLabel(loan.firstDueDate, { year: true })} 开始，每月 ${loan.dueDay} 日。卡片上只显示日期和状态。</p>
-  `;
-
-  return sheetShell({
-    id: 'schedule',
-    title: '全部还款日期',
-    subtitle: `每月 ${loan.dueDay} 日`,
-    body,
-    type: 'schedule',
-  });
-}
 
 /* ---------- 车辆档案 / 公里数 ---------- */
 
@@ -1872,7 +1817,7 @@ function askDeleteExpense() {
 function askClearData() {
   askConfirm({
     title: '清空全部数据？',
-    message: '还贷打卡、所有用车记录、截图和 AI 设置都会被删除，<b>不能恢复</b>。建议先导出一份备份。',
+    message: '还贷打卡、所有用车记录、照片凭证和 AI 设置都会被删除，<b>不能恢复</b>。建议先导出一份备份。',
     confirmText: '确认清空',
     tone: 'danger',
     iconName: 'trash',
@@ -1893,7 +1838,7 @@ function askClearData() {
 async function exportBackup() {
   if (exporting) return;
   exporting = true;
-  toast('正在把记录和截图打包…', 'info', 2200);
+  toast('正在把记录和照片打包…', 'info', 2200);
   try {
     const { blob } = await S.backupToBlob(state);
     S.downloadBlob(blob, S.backupFileName());
@@ -1901,7 +1846,7 @@ async function exportBackup() {
     next.meta.lastBackupAt = new Date().toISOString();
     if (S.saveState(next)) state = next;
     renderView();
-    toast('备份已导出，截图也一起打包了', 'ok', 3400);
+    toast('备份已导出，照片也一起打包了', 'ok', 3400);
   } catch (error) {
     console.error('导出备份失败', error);
     toast(error?.message || '导出失败，稍后再试', 'warn', 4200);
@@ -1933,7 +1878,7 @@ function pickBackupFile() {
       const exportedLabel = parsed.exportedAt ? backupTimeLabel(parsed.exportedAt) : '未知时间';
       askConfirm({
         title: '用这份备份替换当前账本？',
-        message: `备份时间：${esc(exportedLabel)}<br />包含 ${paymentCount} 期还贷打卡、${expenseCount} 笔用车记录、${fileCount} 张截图。<br /><b>当前的数据会被替换。</b>`,
+        message: `备份时间：${esc(exportedLabel)}<br />包含 ${paymentCount} 期还贷打卡、${expenseCount} 笔用车记录、${fileCount} 张照片。<br /><b>当前的数据会被替换。</b>`,
         confirmText: '导入并替换',
         tone: 'danger',
         iconName: 'upload',
@@ -1995,15 +1940,9 @@ function handleAction(el) {
         category: ui.tab === 'ledger' && ui.ledgerCategory !== 'all' ? ui.ledgerCategory : null,
       });
       return true;
-    case 'add-lynk':
-      openExpenseSheet(null, {
-        source: 'lynk',
-        category: ui.tab === 'ledger' && ui.ledgerCategory !== 'all' ? ui.ledgerCategory : null,
-      });
-      return true;
     case 'edit-expense': {
       const record = state.expenses.find((item) => item.id === el.dataset.id);
-      if (record) openExpenseSheet(record, { source: record.source });
+      if (record) openExpenseSheet(record);
       return true;
     }
     case 'delete-expense':
@@ -2015,9 +1954,6 @@ function handleAction(el) {
       return true;
     case 'undo-payment':
       askUndoPayment();
-      return true;
-    case 'open-schedule':
-      openScheduleSheet();
       return true;
     case 'open-ai-settings': {
       const resumeRecordId = ui.sheet?.type === 'ai' ? ui.sheet.record.id : null;

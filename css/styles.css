@@ -217,25 +217,6 @@ img {
   font-size: 10.5px;
 }
 
-.top-action {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-height: 34px;
-  padding: 4px 0 4px 8px;
-  color: var(--accent);
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.top-action .ico {
-  width: 15px;
-  height: 15px;
-}
-
 /* ---------- 首页 ---------- */
 
 .hello {
@@ -290,8 +271,7 @@ img {
 
 .quick-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  grid-template-columns: 1fr;
   margin-top: 12px;
 }
 
@@ -416,11 +396,6 @@ img {
   line-height: 1.35;
 }
 
-.section-count {
-  color: var(--ink-3);
-  font-size: 11.5px;
-}
-
 .record-list {
   padding: 0;
   overflow: hidden;
@@ -510,11 +485,6 @@ img {
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-.paid-icon {
-  background: var(--accent-soft);
-  color: var(--accent-strong);
 }
 
 /* ---------- 空状态 ---------- */
@@ -844,59 +814,6 @@ img {
   margin-top: 5px;
   color: var(--ink-3);
   font-size: 11.5px;
-}
-
-.link-card {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  width: 100%;
-  margin-top: 14px;
-  padding: 13px 14px;
-  text-align: left;
-}
-
-.link-icon {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  flex: none;
-  border-radius: 10px;
-  background: var(--accent-pale);
-  color: var(--accent);
-}
-
-.link-icon .ico {
-  width: 18px;
-  height: 18px;
-}
-
-.link-main {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.link-main b {
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.4;
-}
-
-.link-main small {
-  color: var(--ink-3);
-  font-size: 10.5px;
-  line-height: 1.4;
-}
-
-.link-arrow {
-  width: 16px;
-  height: 16px;
-  color: var(--ink-3);
 }
 
 /* ---------- 花费趋势 ---------- */
@@ -1903,48 +1820,6 @@ select.input {
   color: var(--accent);
 }
 
-.source-banner {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 14px;
-  padding: 10px 11px;
-  border: 1px solid #f0dee5;
-  border-radius: 12px;
-  background: var(--accent-pale);
-}
-
-.source-icon {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  flex: none;
-  border-radius: 9px;
-  background: var(--surface);
-  color: var(--accent);
-}
-
-.source-icon .ico {
-  width: 17px;
-  height: 17px;
-}
-
-.source-banner b {
-  display: block;
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.4;
-}
-
-.source-banner p {
-  margin-top: 2px;
-  color: var(--ink-2);
-  font-size: 10.5px;
-  line-height: 1.45;
-}
-
 .upload-field {
   margin-bottom: 2px;
 }
@@ -2172,6 +2047,15 @@ select.input {
 
 .schedule-row + .schedule-row {
   border-top: 1px solid var(--line-soft);
+}
+
+.schedule-row-button {
+  width: 100%;
+  text-align: left;
+}
+
+.schedule-row-button:hover {
+  background: #fcf7f9;
 }
 
 .schedule-main {
@@ -2482,7 +2366,6 @@ select.input {
     color: var(--accent-strong);
   }
 
-  .top-action:hover,
   .text-btn:hover {
     color: var(--accent-strong);
   }

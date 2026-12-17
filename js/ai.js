@@ -50,7 +50,6 @@ export function buildAIContext(record, state) {
       date: record.date,
       note: String(record.note || '').slice(0, 80),
       mileage: record.mileage,
-      source: record.source === 'lynk' ? '领克 App' : '随手记',
     },
     car: {
       model: state.vehicle.model,
