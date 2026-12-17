@@ -1,8 +1,8 @@
 /* 我的老六 · 页面与交互 */
 
-import * as D from './data.js';
-import * as S from './store.js';
-import * as AI from './ai.js';
+import * as D from './data.js?v=1.4.0';
+import * as S from './store.js?v=1.4.0';
+import * as AI from './ai.js?v=1.4.0';
 
 const viewEl = document.getElementById('view');
 const tabbarEl = document.getElementById('tabbar');
@@ -29,6 +29,12 @@ const ui = {
 
 const objectUrls = new Set();
 const TABS = ['home', 'ledger', 'loan', 'me'];
+const TREND_MODES = [
+  { id: 'monthly', label: '近6月' },
+  { id: 'yearly', label: '近1年' },
+  { id: 'all', label: '全部' },
+  { id: 'daily', label: '每日' },
+];
 const MAX_ATTACHMENTS = 4;
 
 /* ============================================================
@@ -415,13 +421,30 @@ function trendChartHTML(values, tickLabels, ariaLabel) {
   `;
 }
 
+function trendMonthTickLabel(monthKey) {
+  const [year, month] = String(monthKey).split('-');
+  return `${year.slice(2)}/${Number(month)}`;
+}
+
+function trendMonthRangeLabel(series) {
+  if (!series.length) return '';
+  const first = series[0].monthKey;
+  const last = series[series.length - 1].monthKey;
+  const [firstYear, firstMonth] = first.split('-').map(Number);
+  const [lastYear, lastMonth] = last.split('-').map(Number);
+  if (first === last) return `${firstYear}年${firstMonth}月`;
+  if (firstYear === lastYear) return `${firstYear}年${firstMonth}月—${lastMonth}月`;
+  return `${firstYear}年${firstMonth}月—${lastYear}年${lastMonth}月`;
+}
+
 function trendCardHTML() {
   const currentMonth = D.currentMonthKey();
-  const mode = ui.trendMode === 'daily' ? 'daily' : 'monthly';
+  const mode = TREND_MODES.some((item) => item.id === ui.trendMode) ? ui.trendMode : 'monthly';
   let values = [];
   let tickLabels = [];
   let ariaLabel = '';
-  let summary = '';
+  let summaryText = '';
+  let rangeText = '';
   let emptyHint = '';
 
   if (mode === 'daily') {
@@ -433,21 +456,43 @@ function trendCardHTML() {
     values = daily.values.slice(0, limit);
     tickLabels = pickTickIndices(values.length, 5).map((index) => ({ index, label: `${index + 1}日` }));
     ariaLabel = `${D.monthLabel(ui.ledgerMonth)}每日用车开销趋势`;
-    summary = `日均 ${money((values.reduce((sum, value) => sum + value, 0)) / Math.max(1, values.length))}`;
+    summaryText = `日均 ${money((values.reduce((sum, value) => sum + value, 0)) / Math.max(1, values.length))}`;
+    rangeText = `${D.monthLabel(ui.ledgerMonth)} 1日—${limit}日`;
     emptyHint = '记下这个月的花销后，这里会出现每日曲线。';
   } else {
-    const series = D.getMonthlySeries(state.expenses, ui.ledgerMonth, 6);
+    let series = [];
+    if (mode === 'monthly') {
+      series = D.getMonthlySeries(state.expenses, ui.ledgerMonth, 6);
+      ariaLabel = '近6个月用车开销趋势';
+      emptyHint = '有记录后，这里会出现近6个月趋势。';
+    } else if (mode === 'yearly') {
+      series = D.getMonthlySeries(state.expenses, ui.ledgerMonth, 12);
+      ariaLabel = '近1年用车开销趋势';
+      emptyHint = '有记录后，这里会出现近1年趋势。';
+    } else {
+      series = D.getAllMonthlySeries(state.expenses, ui.ledgerMonth);
+      if (!series.length) series = D.getMonthlySeries(state.expenses, ui.ledgerMonth, 1);
+      ariaLabel = '全部用车开销趋势';
+      emptyHint = '有记录后，这里会出现全部趋势。';
+    }
     values = series.map((item) => item.amount);
-    tickLabels = series.map((item, index) => ({ index, label: item.label }));
-    ariaLabel = `近6个月用车开销趋势`;
-    summary = `近6个月合计 ${money(values.reduce((sum, value) => sum + value, 0))}`;
-    emptyHint = '有记录后，这里会出现近6个月趋势。';
+    const showYear = series.length > 1
+      && series[0].monthKey.slice(0, 4) !== series[series.length - 1].monthKey.slice(0, 4);
+    tickLabels = pickTickIndices(series.length, 6).map((index) => ({
+      index,
+      label: showYear ? trendMonthTickLabel(series[index].monthKey) : series[index].label,
+    }));
+    rangeText = trendMonthRangeLabel(series);
+    summaryText = `合计 ${money(values.reduce((sum, value) => sum + value, 0))}`;
   }
 
   const hasData = values.some((value) => Number(value) > 0);
   const chart = hasData
     ? `<div class="trend-chart">${trendChartHTML(values, tickLabels, ariaLabel)}</div>`
     : `<div class="trend-empty"><span></span><p>${esc(emptyHint)}</p></div>`;
+  const tabs = TREND_MODES.map((item) => `
+    <button class="trend-tab ${mode === item.id ? 'active' : ''}" type="button" data-action="trend-mode" data-mode="${item.id}" aria-pressed="${mode === item.id}">${item.label}</button>
+  `).join('');
 
   return `
     <section class="card trend-card">
@@ -456,13 +501,10 @@ function trendCardHTML() {
           <p class="eyebrow">花费趋势</p>
           <p class="trend-scope">全部用车</p>
         </div>
-        <div class="trend-switch" role="group" aria-label="趋势范围">
-          <button class="trend-tab ${mode === 'monthly' ? 'active' : ''}" type="button" data-action="trend-mode" data-mode="monthly" aria-pressed="${mode === 'monthly'}">近6月</button>
-          <button class="trend-tab ${mode === 'daily' ? 'active' : ''}" type="button" data-action="trend-mode" data-mode="daily" aria-pressed="${mode === 'daily'}">每日</button>
-        </div>
       </div>
+      <div class="trend-switch" role="group" aria-label="趋势范围">${tabs}</div>
       ${chart}
-      ${hasData ? `<div class="trend-foot"><span>${esc(summary)}</span></div>` : ''}
+      ${hasData ? `<div class="trend-foot"><span>${esc(rangeText)}</span><b>${esc(summaryText)}</b></div>` : ''}
     </section>
   `;
 }
@@ -669,7 +711,7 @@ function meHTML() {
   const vehicle = state.vehicle;
   const odometer = D.getOdometerSummary(state);
   const totalUsage = D.expenseTotal(state.expenses);
-  const fuel = D.expenseTotal(state.expenses.filter((item) => item.category === 'fuel'));
+  const costTotals = D.getCategoryTotals(state.expenses).filter((item) => item.amount > 0);
   const lastBackup = state.meta.lastBackupAt
     ? backupTimeLabel(state.meta.lastBackupAt)
     : '还没有备份过';
@@ -701,26 +743,43 @@ function meHTML() {
     <section class="card usage-card">
       <div class="card-head">
         <div>
-          <p class="eyebrow">累计用车</p>
+          <p class="eyebrow">累计成本</p>
           <div class="usage-amount">${money(totalUsage)}</div>
         </div>
         <span class="usage-count">${state.expenses.length} 笔</span>
       </div>
-      <div class="stat-grid">
+      <div class="stat-grid cost-summary-grid">
         <div class="stat">
-          <span>每公里用车</span>
+          <span>每公里成本</span>
           <b>${odometer.costPerKm == null ? '--' : money(odometer.costPerKm)}</b>
-        </div>
-        <div class="stat">
-          <span>累计油费</span>
-          <b>${compactMoney(fuel)}</b>
         </div>
         <div class="stat">
           <span>行驶里程</span>
           <b>${D.niceCount(odometer.distance)} km</b>
         </div>
       </div>
-      <p class="card-note">只统计你记下的用车开销。</p>
+      <div class="cost-breakdown">
+        <div class="cost-breakdown-head">
+          <span>分类明细</span>
+          <span>金额</span>
+        </div>
+        ${costTotals.length ? costTotals.map((item) => {
+          const width = totalUsage > 0 ? Math.max(3, Math.round((item.amount / totalUsage) * 100)) : 0;
+          return `
+            <div class="cost-row">
+              <span class="cost-icon">${icon(item.icon)}</span>
+              <div class="cost-main">
+                <div class="cost-line">
+                  <span class="cost-name">${esc(item.label)}</span>
+                  <b class="cost-amount">${money(item.amount)}</b>
+                </div>
+                <div class="cost-bar" aria-hidden="true"><span style="width:${width}%"></span></div>
+              </div>
+            </div>
+          `;
+        }).join('') : '<p class="cost-empty">记下第一笔用车成本后，这里会按分类显示。</p>'}
+      </div>
+      <p class="card-note">只统计你记下的用车成本，不含还贷。</p>
     </section>
 
     <section class="card ai-card">
@@ -1449,10 +1508,10 @@ function odometerSheetHTML() {
       <input class="amount-input input-odometer" type="text" inputmode="numeric" id="odometer-value" name="odometer" maxlength="7" value="${esc(String(vehicle.odometer ?? 0))}" />
     </label>
     <p class="field-hint">填仪表盘上的总里程，不是这一趟的里程。初始里程是 ${D.niceCount(vehicle.initialOdometer)} km。</p>
-    <p class="field-hint">可以改小来修正录错的数字；每公里用车会按「当前里程 − 初始里程」自动重算。</p>
+    <p class="field-hint">可以改小来修正录错的数字；每公里成本会按「当前里程 − 初始里程」自动重算。</p>
   `;
   const footer = '<div class="sheet-actions"><button class="btn btn-primary" type="submit">保存公里数</button></div>';
-  return sheetShell({ id: 'odometer', title: '更新公里数', subtitle: '里程越准，每公里用车越准', body, formId: 'odometer-form', footer, type: 'odometer' });
+  return sheetShell({ id: 'odometer', title: '更新公里数', subtitle: '里程越准，每公里成本越准', body, formId: 'odometer-form', footer, type: 'odometer' });
 }
 
 function saveOdometerFromForm(form) {
@@ -1988,7 +2047,7 @@ function handleAction(el) {
       removeAttachment(el.dataset.attachmentId);
       return true;
     case 'trend-mode':
-      ui.trendMode = el.dataset.mode === 'daily' ? 'daily' : 'monthly';
+      ui.trendMode = TREND_MODES.some((item) => item.id === el.dataset.mode) ? el.dataset.mode : 'monthly';
       renderView();
       return true;
     case 'category-filter':

@@ -1,6 +1,6 @@
 /* 我的老六 · 离线壳 */
 const CACHE_PREFIX = 'laolao06-shell-';
-const CACHE_NAME = `${CACHE_PREFIX}v5`;
+const CACHE_NAME = `${CACHE_PREFIX}v7`;
 /* 只清理本应用以前版本的缓存，不碰同一 GitHub Pages 域名下其他 App 的缓存。 */
 const LEGACY_CACHE_PREFIXES = ['pink06-shell-'];
 const SCOPE = self.registration.scope;
@@ -9,11 +9,11 @@ const asset = (path) => new URL(path, SCOPE).href;
 const APP_SHELL = [
   '',
   'index.html',
-  'css/styles.css',
-  'js/data.js',
-  'js/store.js',
-  'js/ai.js',
-  'js/app.js',
+  'css/styles.css?v=1.4.0',
+  'js/data.js?v=1.4.0',
+  'js/store.js?v=1.4.0',
+  'js/ai.js?v=1.4.0',
+  'js/app.js?v=1.4.0',
   'manifest.webmanifest',
   'assets/icon.svg',
   'assets/icon-192.png',

@@ -9,7 +9,7 @@ import {
   money,
   monthKeyOf,
   sortRecordsDesc,
-} from './data.js';
+} from './data.js?v=1.4.0';
 
 const FALLBACK_VERDICT = {
   fuel: '必要开销',
