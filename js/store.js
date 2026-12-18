@@ -7,7 +7,7 @@ import {
   defaultState,
   normalizeState,
   todayYMD,
-} from './data.js?v=1.4.0';
+} from './data.js?v=1.5.0';
 
 const AI_CONFIG_KEY = 'pink06.ai.v1';
 const DEFAULT_AI_CONFIG = { key: '', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat' };

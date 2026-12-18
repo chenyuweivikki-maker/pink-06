@@ -1,7 +1,7 @@
 /* 我的老六 · 数据与计算（不依赖任何外部库） */
 
 export const APP_NAME = '我的老六';
-export const APP_VERSION = '1.4.0';
+export const APP_VERSION = '1.5.0';
 export const STORAGE_KEY = 'pink06.state.v1';
 
 export const LOAN_DEFAULTS = Object.freeze({
@@ -321,21 +321,6 @@ export function getMonthlySeries(expenses, endMonthKey, count = 6) {
     totals.set(key, round2(totals.get(key) + (Number(item.amount) || 0)));
   }
   return keys.map((key) => ({ monthKey: key, label: monthShortLabel(key), amount: totals.get(key) || 0 }));
-}
-
-/** 从最早一笔记录所在月份，到 endMonthKey 为止的逐月花费。 */
-export function getAllMonthlySeries(expenses, endMonthKey) {
-  let firstKey = '';
-  for (const item of expenses || []) {
-    const key = monthKeyOf(item.date);
-    if (!key || key > endMonthKey) continue;
-    if (!firstKey || key < firstKey) firstKey = key;
-  }
-  if (!firstKey) return [];
-  const [firstYear, firstMonth] = firstKey.split('-').map(Number);
-  const [endYear, endMonth] = String(endMonthKey).split('-').map(Number);
-  const count = (endYear - firstYear) * 12 + (endMonth - firstMonth) + 1;
-  return getMonthlySeries(expenses, endMonthKey, Math.max(1, count));
 }
 
 /** 某个自然月每天的花费；没有记录的日期为 0。 */

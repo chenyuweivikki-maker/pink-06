@@ -1,8 +1,8 @@
 /* 我的老六 · 页面与交互 */
 
-import * as D from './data.js?v=1.4.0';
-import * as S from './store.js?v=1.4.0';
-import * as AI from './ai.js?v=1.4.0';
+import * as D from './data.js?v=1.5.0';
+import * as S from './store.js?v=1.5.0';
+import * as AI from './ai.js?v=1.5.0';
 
 const viewEl = document.getElementById('view');
 const tabbarEl = document.getElementById('tabbar');
@@ -22,7 +22,7 @@ const ui = {
   tab: 'home',
   ledgerMonth: D.currentMonthKey(),
   ledgerCategory: 'all',
-  trendMode: 'monthly',
+  trendMode: 'daily',
   sheet: null,
   confirm: null,
 };
@@ -30,10 +30,10 @@ const ui = {
 const objectUrls = new Set();
 const TABS = ['home', 'ledger', 'loan', 'me'];
 const TREND_MODES = [
-  { id: 'monthly', label: '近6月' },
-  { id: 'yearly', label: '近1年' },
-  { id: 'all', label: '全部' },
   { id: 'daily', label: '每日' },
+  { id: '3m', label: '3个月' },
+  { id: '6m', label: '6个月' },
+  { id: '1y', label: '1年' },
 ];
 const MAX_ATTACHMENTS = 4;
 
@@ -439,7 +439,7 @@ function trendMonthRangeLabel(series) {
 
 function trendCardHTML() {
   const currentMonth = D.currentMonthKey();
-  const mode = TREND_MODES.some((item) => item.id === ui.trendMode) ? ui.trendMode : 'monthly';
+  const mode = TREND_MODES.some((item) => item.id === ui.trendMode) ? ui.trendMode : 'daily';
   let values = [];
   let tickLabels = [];
   let ariaLabel = '';
@@ -460,21 +460,11 @@ function trendCardHTML() {
     rangeText = `${D.monthLabel(ui.ledgerMonth)} 1日—${limit}日`;
     emptyHint = '记下这个月的花销后，这里会出现每日曲线。';
   } else {
-    let series = [];
-    if (mode === 'monthly') {
-      series = D.getMonthlySeries(state.expenses, ui.ledgerMonth, 6);
-      ariaLabel = '近6个月用车开销趋势';
-      emptyHint = '有记录后，这里会出现近6个月趋势。';
-    } else if (mode === 'yearly') {
-      series = D.getMonthlySeries(state.expenses, ui.ledgerMonth, 12);
-      ariaLabel = '近1年用车开销趋势';
-      emptyHint = '有记录后，这里会出现近1年趋势。';
-    } else {
-      series = D.getAllMonthlySeries(state.expenses, ui.ledgerMonth);
-      if (!series.length) series = D.getMonthlySeries(state.expenses, ui.ledgerMonth, 1);
-      ariaLabel = '全部用车开销趋势';
-      emptyHint = '有记录后，这里会出现全部趋势。';
-    }
+    const months = mode === '3m' ? 3 : (mode === '6m' ? 6 : 12);
+    const windowName = mode === '3m' ? '近3个月' : (mode === '6m' ? '近6个月' : '近1年');
+    const series = D.getMonthlySeries(state.expenses, ui.ledgerMonth, months);
+    ariaLabel = `${windowName}用车开销趋势`;
+    emptyHint = `有记录后，这里会出现${windowName}趋势。`;
     values = series.map((item) => item.amount);
     const showYear = series.length > 1
       && series[0].monthKey.slice(0, 4) !== series[series.length - 1].monthKey.slice(0, 4);
@@ -1886,7 +1876,7 @@ function askClearData() {
       ui.tab = 'home';
       ui.ledgerMonth = D.currentMonthKey();
       ui.ledgerCategory = 'all';
-      ui.trendMode = 'monthly';
+      ui.trendMode = 'daily';
       renderAll();
       window.scrollTo({ top: 0, behavior: 'auto' });
       toast('已清空，账本恢复空白', 'ok', 3000);
@@ -2047,7 +2037,7 @@ function handleAction(el) {
       removeAttachment(el.dataset.attachmentId);
       return true;
     case 'trend-mode':
-      ui.trendMode = TREND_MODES.some((item) => item.id === el.dataset.mode) ? el.dataset.mode : 'monthly';
+      ui.trendMode = TREND_MODES.some((item) => item.id === el.dataset.mode) ? el.dataset.mode : 'daily';
       renderView();
       return true;
     case 'category-filter':
@@ -2076,7 +2066,7 @@ function handleAction(el) {
       ui.tab = 'ledger';
       ui.ledgerMonth = D.currentMonthKey();
       ui.ledgerCategory = 'all';
-      ui.trendMode = 'monthly';
+      ui.trendMode = 'daily';
       renderAll();
       window.scrollTo({ top: 0, behavior: 'auto' });
       return true;
@@ -2084,7 +2074,7 @@ function handleAction(el) {
       ui.tab = 'ledger';
       ui.ledgerMonth = D.currentMonthKey();
       ui.ledgerCategory = 'all';
-      ui.trendMode = 'monthly';
+      ui.trendMode = 'daily';
       renderAll();
       window.scrollTo({ top: 0, behavior: 'auto' });
       return true;
